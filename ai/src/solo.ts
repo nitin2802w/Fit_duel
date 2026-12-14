@@ -1,3 +1,4 @@
+import { goal, save, chime, duration, enableAudio } from "./training";
 import { FitDuelEngine, type FrameResult } from "./index";
 
 const get = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -24,6 +25,9 @@ let previousVideoTime = -1;
 
 function release() {
   generation++;
+  document.body.classList.remove("running");
+  get("#offline").hidden = get("#reset").hidden = false;
+  get("#mirror").hidden = get("#score").hidden = true;
   cancelAnimationFrame(frame);
   stream?.getTracks().forEach(track => track.stop());
   stream = undefined;
@@ -34,17 +38,22 @@ function release() {
   get("#intro").hidden = start.hidden = false;
 }
 
-function showTime() {
-  const seconds = started === undefined ? 0 : Math.floor((performance.now() - started) / 1000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  time.textContent = pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
+function elapsed() {
+  return started === undefined ? 0 : Math.floor((performance.now() - started) / 1000);
 }
-
+function showTime() {
+  time.textContent = duration(goal.mode === "timed" ? Math.max(0, goal.timed - elapsed()) : elapsed());
+}
 function stop() {
-  showTime();
+  if (!start.hidden) return;
+  const seconds = goal.mode === "timed" ? Math.min(elapsed(),goal.timed) : elapsed();
+  const reps = Number(count.textContent);
+  if (started !== undefined) save(reps,seconds);
   release();
+  get("#result").hidden = started === undefined;
+  get("#result").textContent = duration(seconds);
   phase.textContent = "Finished";
-  get("#title").textContent = started === undefined ? "Setup ended" : "Session complete";
+  get("#title").textContent = started === undefined ? "Setup ended" : goal.mode === "reps" && reps >= goal.reps ? "Goal reached!" : "Session complete";
   get("#instructions").textContent = "Camera off. Start again whenever you are ready.";
   label.textContent = "SESSION SUMMARY";
   cue.textContent = count.textContent + (count.textContent === "1" ? " valid rep" : " valid reps");
@@ -56,7 +65,9 @@ function fail(error: unknown) {
   release();
   phase.textContent = "Paused";
   get("#title").textContent = "Camera off";
-  get("#instructions").textContent = "Your current score is shown. Retrying starts a new session.";
+  get("#instructions").textContent = "Retrying starts a new session.";
+  get("#result").hidden = started === undefined;
+  get("#result").textContent = count.textContent + " reps";
   label.textContent = "SETUP HELP";
   cue.textContent = "Could not continue";
   const name = error instanceof Error ? error.name : "";
@@ -69,7 +80,13 @@ function fail(error: unknown) {
 }
 
 function render(result: FrameResult) {
-  count.textContent = String(result.rep.count);
+  const score = String(result.rep.count);
+  if (count.textContent !== score) {
+    count.textContent = score;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      count.animate([{ transform: "scale(1.4)" }, { transform: "scale(1)" }], 240);
+    }
+  }
   const aligning = result.appState === "ALIGN";
   progress.hidden = !aligning;
   progress.value = result.calibrationProgress;
@@ -92,7 +109,6 @@ function render(result: FrameResult) {
       : "Lower your body, then fully extend your arms.";
   }
   if (cue.textContent !== message) cue.textContent = message;
-  showTime();
 }
 
 async function begin() {
@@ -102,10 +118,17 @@ async function begin() {
   previousVideoTime = -1;
   started = undefined;
   count.textContent = "0";
+  enableAudio();
+  document.body.classList.add("running");
+  get("#setup").hidden = get("#tabs").hidden = get("#reset").hidden = get("#result").hidden = true;
+  get("#session").hidden = false;
   showTime();
   start.hidden = true;
   finish.hidden = false;
   finish.textContent = "Cancel";
+  if (matchMedia("(max-width: 900px)").matches) {
+    get(".preview").scrollIntoView({block: "start"});
+  }
   phase.textContent = "Starting";
   label.textContent = "SETUP";
   cue.textContent = "Allow camera access";
@@ -125,24 +148,31 @@ async function begin() {
       if (generation === id) fail(new Error("Camera disconnected"));
     });
     video.srcObject = media;
-    video.hidden = get("#live").hidden = false;
+    get("#offline").hidden = true;
+    get("#mirror").hidden = video.hidden = get("#live").hidden = false;
     get("#intro").hidden = true;
     cue.textContent = "Loading pose tracker";
     await video.play();
     if (generation !== id) return;
     const tracker = await FitDuelEngine.create({
       onFrame: render,
-      onRepEvent: event => { if (!event.valid) rejected++; },
+      onRepEvent: event => { if (!event.valid) rejected++; else chime(); },
     });
     if (generation !== id) return tracker.destroy();
     engine = tracker;
     finish.textContent = "Finish session";
+    get("#score").hidden = false;
+    get("#title").textContent = goal.mode === "reps" ? goal.reps+" rep goal" : goal.mode === "timed" ? duration(goal.timed)+" challenge" : "Free play";
+    get("#instructions").textContent = "Keep your full body in view. Recalibrating preserves your score.";
     function loop(ts: number) {
       if (generation !== id) return;
       try {
+        showTime();
+        if (goal.mode === "timed" && elapsed() >= goal.timed) return stop();
         if (video.readyState >= 2 && video.currentTime !== previousVideoTime) {
           previousVideoTime = video.currentTime;
-          tracker.processVideoFrame(video, ts);
+          const result = tracker.processVideoFrame(video, ts);
+          if (goal.mode === "reps" && result.rep.count >= goal.reps) return stop();
         }
         frame = requestAnimationFrame(loop);
       } catch (error) {
