@@ -57,3 +57,6 @@ tests/fixtures/clips/
 coverage/
 .nyc_output/
 htmlcov/
+
+# Generated local browser assets
+/ai/public/vision/

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Fit Duel | Solo push-ups</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header><strong><i>//</i> FIT DUEL</strong><span>SOLO TRAINING</span></header>
+  <main>
+    <div class="heading"><h1>Push-ups</h1><span id="phase">Setup</span></div>
+    <div class="layout">
+      <section class="preview">
+        <video muted playsinline autoplay hidden></video>
+        <div id="intro">
+          <svg viewBox="0 0 480 235" role="img" aria-label="Side view of the starting plank with straight arms">
+            <path d="M24 209H456" stroke="#57635e" stroke-width="2"/>
+            <g stroke="#607268" stroke-width="20" stroke-linecap="round" fill="none">
+              <path d="M342 89L362 189M225 136L74 186"/>
+            </g>
+            <g stroke="#e4ff71" stroke-width="23" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M40 197L64 177L209 130L335 86L372 76M335 86V194H362"/>
+            </g>
+            <circle cx="400" cy="68" r="25" fill="#e4ff71"/>
+            <g fill="#132018"><circle cx="209" cy="130" r="5"/><circle cx="335" cy="86" r="5"/><circle cx="335" cy="141" r="5"/></g>
+          </svg>
+          <h2 id="title">Set up your camera</h2>
+          <p id="instructions">Place it to your side. Keep your shoulders, hands, hips and feet in view.</p>
+        </div>
+        <span id="live" hidden>Camera on</span>
+      </section>
+      <section class="panel">
+        <div class="stats">
+          <div>VALID REPS<b id="count">0</b></div>
+          <div>TIME<b id="time">00:00</b></div>
+        </div>
+        <div class="coach">
+          <small id="label">STARTING POSITION</small>
+          <h2 id="cue" aria-live="polite">Hold a high plank</h2>
+          <p id="detail">Straighten your arms and keep your body in line for 1.5 seconds to calibrate.</p>
+          <progress max="1" value="0" hidden aria-label="Calibration"></progress>
+        </div>
+        <button id="start">Start camera</button>
+        <button id="finish" hidden>Finish session</button>
+        <button id="align" hidden>Recalibrate</button>
+      </section>
+    </div>
+    <footer>Camera processing stays on this device. No video is recorded or uploaded.</footer>
+  </main>
+  <script type="module" src="/src/solo.ts"></script>
+</body>
+</html>

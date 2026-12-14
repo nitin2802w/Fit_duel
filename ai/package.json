@@ -3,17 +3,17 @@
   "version": "1.0.0",
   "description": "FitDuel AI Engine — in-browser push-up detection using MediaPipe Tasks Vision",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "build:lib": "tsc -p tsconfig.lib.json && vite build --config vite.lib.config.ts",
+    "dev": "vite --host 127.0.0.1 --strictPort",
+    "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src --ext .ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "predev": "node prepare-assets.mjs",
+    "prebuild": "node prepare-assets.mjs",
+    "preview": "vite preview --host 127.0.0.1 --strictPort"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.14"

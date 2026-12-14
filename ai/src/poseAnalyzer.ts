@@ -28,6 +28,7 @@ const LEFT_KEY_IDS = [
   LM.LEFT_ELBOW,
   LM.LEFT_WRIST,
   LM.LEFT_HIP,
+  LM.LEFT_ANKLE,
 ] as const;
 
 const RIGHT_KEY_IDS = [
@@ -35,6 +36,7 @@ const RIGHT_KEY_IDS = [
   LM.RIGHT_ELBOW,
   LM.RIGHT_WRIST,
   LM.RIGHT_HIP,
+  LM.RIGHT_ANKLE,
 ] as const;
 
 /**
@@ -56,13 +58,11 @@ export function analyzePose(
   const lms = result.landmarks[0];
   if (!lms) return null;
 
-  // Average visibility per side
-  const leftVis =
-    LEFT_KEY_IDS.reduce((s, i) => s + (lms[i]?.visibility ?? 0), 0) /
-    LEFT_KEY_IDS.length;
-  const rightVis =
-    RIGHT_KEY_IDS.reduce((s, i) => s + (lms[i]?.visibility ?? 0), 0) /
-    RIGHT_KEY_IDS.length;
+  // All five joints participate in the form checks.
+  const visibility = (ids: readonly number[]) =>
+    Math.min(...ids.map(i => lms[i]?.visibility ?? 0));
+  const leftVis = visibility(LEFT_KEY_IDS);
+  const rightVis = visibility(RIGHT_KEY_IDS);
 
   const useShoulder = leftVis >= rightVis ? LM.LEFT_SHOULDER : LM.RIGHT_SHOULDER;
   const useElbow = leftVis >= rightVis ? LM.LEFT_ELBOW : LM.RIGHT_ELBOW;

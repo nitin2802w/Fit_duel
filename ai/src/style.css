@@ -1,0 +1,41 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#0b100f;color:#f6f8f5;font:16px system-ui,sans-serif;--lime:#e4ff71}
+main,header{width:min(1120px,92%);margin:auto}
+header,.heading,.stats{display:flex;justify-content:space-between;align-items:center}
+header{height:80px;border-bottom:1px solid #2c3532}
+strong{font-size:21px;letter-spacing:-1px;font-style:italic;font-weight:950}
+i{color:var(--lime);margin-right:7px}
+header span,small,.stats,#live{font:600 12px monospace;letter-spacing:1.6px;color:#acbbb4}
+.heading{margin:5vh 0 22px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(40px,5vw,64px);letter-spacing:-.06em}
+#phase,#live{border-radius:24px;padding:8px 15px;background:#263325;color:var(--lime);font-size:14px;font-weight:650}
+.layout{display:grid;grid-template-columns:1.75fr 1fr;gap:18px}
+section{border:1px solid #303b36;border-radius:24px;overflow:hidden;background:#151c19}
+.preview{display:grid;place-items:center;text-align:center;position:relative;min-height:440px;background:radial-gradient(ellipse at top,#25362e,#101613)}
+#intro{padding:6%;width:100%}
+svg{width:85%;max-width:460px;margin-bottom:20px}
+video{position:absolute;width:100%;height:100%;object-fit:contain;background:black;transform:scaleX(-1)}
+#live{position:absolute;left:18px;top:18px;font-size:12px}
+.panel{display:flex;flex-direction:column;padding:clamp(22px,3vw,38px);gap:14px}
+.stats{border-bottom:1px solid #354039;padding-bottom:24px}
+b{display:block;font:700 clamp(38px,4vw,54px) system-ui;letter-spacing:-.05em;font-variant-numeric:tabular-nums;color:white}
+#count,small{color:var(--lime)}
+.coach{flex:1;padding:14px 0}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.035em;margin:10px 0}
+p,footer{color:#b4c2bb;line-height:1.55;max-width:420px;margin:auto}
+.coach p{margin:0}
+footer{text-align:center;font-size:14px;padding:24px 0;max-width:none}
+progress{width:100%;accent-color:var(--lime);margin-top:18px}
+button{background:var(--lime);color:#11190c;cursor:pointer;border:none;border-radius:13px;padding:17px;font:700 17px system-ui}
+button:hover{filter:brightness(.9)}
+#align{background:#2b3731;color:white}
+@media(max-width:800px){
+.layout{grid-template-columns:1fr;gap:12px}
+header{height:58px}.heading{margin:12px 0}
+.preview{min-height:0;aspect-ratio:4/3}
+#intro{padding:12px}svg{max-height:14vh;margin:0}
+h2{font-size:21px}p{font-size:14px}.panel{gap:9px;padding:18px}
+.coach,.stats{padding:0 0 8px}header span{font-size:10px}
+}

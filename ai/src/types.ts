@@ -17,7 +17,7 @@ export type BodySide = "left" | "right";
 
 export interface SideResult {
   side: BodySide;
-  /** Average visibility score for the chosen side's key landmarks (0–1). */
+  /** Minimum visibility score for the chosen side's key landmarks (0–1). */
   confidence: number;
   shoulder: Point2D;
   elbow: Point2D;
@@ -54,6 +54,7 @@ export type CalibrationStatus =
 export type RepStage = "up" | "down";
 
 export type RepFeedback =
+  | "Return to straight arms"
   | "Go!"
   | "Good rep!"
   | "Go lower - not full range of motion"

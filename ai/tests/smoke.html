@@ -1,0 +1,46 @@
+<!doctype html>
+<title>Solo smoke test</title>
+<p id="status">Loading local app</p>
+<iframe src="/" width="1100" height="790"></iframe>
+<script type="module">
+const status = document.querySelector("#status");
+const app = document.querySelector("iframe");
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function check() {
+  if (app.contentDocument.readyState !== "complete" || !app.contentDocument.querySelector("#start"))
+    await new Promise(resolve => app.addEventListener("load", resolve, {once:true}));
+  const doc = app.contentDocument;
+  const el = selector => doc.querySelector(selector);
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  let track;
+  let attempts = 0;
+  const timer = setInterval(() => ctx.fillRect(0,0,300,150), 50);
+  try {
+    Object.defineProperty(app.contentWindow.navigator, "mediaDevices", {value: {
+      async getUserMedia() {
+        if (++attempts === 1) throw new app.contentWindow.DOMException("Simulated denial","NotAllowedError");
+        const stream = canvas.captureStream(20);
+        track = stream.getVideoTracks()[0];
+        return stream;
+      }
+    }});
+    el("#start").click();
+    await wait(100);
+    if (el("#start").textContent !== "Retry") throw Error("Expected retry");
+    for (let i = 0; i < 2; i++) {
+      status.textContent = "Testing local model with blank camera " + (i+1);
+      el("#start").click();
+      for(let n=0; n<200 && el("#phase").textContent !== "Calibrating"; n++) await wait(100);
+      if(el("#cue").textContent !== "Show your full body") throw Error(el("#detail").textContent);
+      el("#finish").click();
+      if(track.readyState !== "ended" || el("#phase").textContent !== "Finished") throw Error("Cleanup failed");
+    }
+    status.textContent = "PASS - denial, retry, local inference, finish, cleanup and restart";
+  } finally {
+    clearInterval(timer);
+    track?.stop();
+  }
+}
+check().catch(e => status.textContent = "FAIL " + e.message);
+</script>

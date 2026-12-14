@@ -53,13 +53,13 @@ const LOST_LIMIT_MS = 1500;
 export interface FitDuelEngineOptions {
   /**
    * URL or path to the MediaPipe Pose Landmarker WASM bundle.
-   * Defaults to the official CDN path.
+   * Defaults to local assets.
    */
   wasmLoaderUrl?: string;
 
   /**
    * URL or path to the pose_landmarker_lite.task model file.
-   * Defaults to the official MediaPipe CDN.
+   * Defaults to local assets.
    */
   modelAssetPath?: string;
 
@@ -82,8 +82,8 @@ export interface FitDuelEngineOptions {
 
 export class FitDuelEngine {
   private landmarker: PoseLandmarker;
-  private onFrame?: (result: FrameResult) => void;
-  private onRepEvent?: (event: RepEvent) => void;
+  private onFrame: FitDuelEngineOptions["onFrame"];
+  private onRepEvent: FitDuelEngineOptions["onRepEvent"];
 
   private elbowSmoother: Smoother;
   private backSmoother: Smoother;
@@ -92,7 +92,8 @@ export class FitDuelEngine {
 
   private appState: "ALIGN" | "TRACKING" = "ALIGN";
   private lostSince: number | null = null;
-  private sessionStartMs: number = Date.now();
+  private sessionStartMs: number | null = null;
+  private previousMs: number | null = null;
 
   // Prevent direct construction — use FitDuelEngine.create()
   private constructor(
@@ -114,18 +115,18 @@ export class FitDuelEngine {
   static async create(options: FitDuelEngineOptions = {}): Promise<FitDuelEngine> {
     const wasmLoaderUrl =
       options.wasmLoaderUrl ??
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm";
+      "/vision/wasm";
 
     const modelAssetPath =
       options.modelAssetPath ??
-      "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task";
+      "/vision/pose_landmarker_lite.task";
 
     const vision = await FilesetResolver.forVisionTasks(wasmLoaderUrl);
 
     const landmarker = await PoseLandmarker.createFromOptions(vision, {
       baseOptions: {
         modelAssetPath,
-        delegate: "GPU",
+        delegate: "CPU",
       },
       runningMode: "VIDEO",
       numPoses: 1,
@@ -154,13 +155,23 @@ export class FitDuelEngine {
 
     const width = video.videoWidth;
     const height = video.videoHeight;
-    const nowMs = Date.now();
+    const nowMs = timestampMs;
+    this.sessionStartMs ??= nowMs;
     const sessionTs = nowMs - this.sessionStartMs;
+    const gap = nowMs - (this.previousMs ?? nowMs);
+    this.previousMs = nowMs;
+    if (gap > LOST_LIMIT_MS || (this.lostSince !== null && nowMs - this.lostSince > LOST_LIMIT_MS)) {
+      this._enterAlign();
+    } else if (gap > 500) {
+      if (this.appState === "ALIGN") this._enterAlign();
+      else this.counter?.interrupt();
+    }
 
     const pose = analyzePose(result, width, height);
-    const detected = pose !== null;
+
     const confidence = pose?.confidence ?? 0;
-    const haveGoodReading = detected && confidence >= VISIBILITY_THRESHOLD;
+    const detected = pose !== null && confidence >= VISIBILITY_THRESHOLD;
+    const haveGoodReading = detected;
 
     let elbowAngle: number | null = null;
     let backAngle: number | null = null;
@@ -174,17 +185,14 @@ export class FitDuelEngine {
       isPlank = isPlankOrientation(pose.shoulder, pose.hip, pose.ankle).isPlank;
     }
 
-    // --- Loss-of-tracking guard (only in TRACKING) ---
+    if (!haveGoodReading || !isPlank) {
+      this.elbowSmoother.reset();
+      this.backSmoother.reset();
+      if (this.appState === "ALIGN") this.calibrator.reset();
+      else this.counter?.interrupt();
+    }
     if (this.appState === "TRACKING") {
-      if (!haveGoodReading) {
-        if (this.lostSince === null) {
-          this.lostSince = nowMs;
-        } else if (nowMs - this.lostSince > LOST_LIMIT_MS) {
-          this._enterAlign();
-        }
-      } else {
-        this.lostSince = null;
-      }
+      this.lostSince = haveGoodReading ? null : this.lostSince ?? nowMs;
     }
 
     // --- State behaviour ---
@@ -210,21 +218,20 @@ export class FitDuelEngine {
           const prevCount = this.counter?.count ?? 0;
           this.counter = new PushupCounter(status.thresholds, prevCount);
           this.appState = "TRACKING";
+          repState = this.counter.state;
         }
       }
     } else {
       // TRACKING
       if (haveGoodReading && isPlank && elbowAngle !== null && backAngle !== null && this.counter) {
-        const prev = this.counter.state;
         repState = this.counter.update(elbowAngle, backAngle);
-
-        // Detect a completed rep attempt (stage just flipped back to "up")
-        if (prev.stage === "down" && repState.stage === "up") {
+        const attempt = this.counter.completed;
+        if (attempt) {
           const repEvent: RepEvent = {
             repCompleted: true,
-            valid: repState.feedback === "Good rep!",
+            valid: attempt.valid,
             confidence,
-            elbowAngle: elbowAngle,
+            elbowAngle: attempt.bottom,
             backAngle: backAngle,
             timestamp: sessionTs,
           };
