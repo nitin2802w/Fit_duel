@@ -1,0 +1,72 @@
+{
+  "release": "1.0",
+  "repMessage": {
+    "v": 1,
+    "type": "rep",
+    "matchId": "00000000-0000-4000-8000-000000000001",
+    "epoch": 2,
+    "eventId": "00000000-0000-4000-8000-000000000002",
+    "seq": 7,
+    "elapsedMs": 12420,
+    "valid": true,
+    "confidenceBp": 9250,
+    "bottomCd": 8950,
+    "backCd": 16800
+  },
+  "calibration": [
+    { "elbow": 150, "back": 155, "down": 85, "up": 140, "backMin": 143 },
+    { "elbow": 170, "back": 175, "down": 105, "up": 155, "backMin": 163 },
+    { "elbow": 180, "back": 180, "down": 110, "up": 165, "backMin": 168 }
+  ],
+  "attempts": [
+    { "name": "jitter", "elbow": [170,145,170], "bottom": null, "reasons": [] },
+    { "name": "shallow dip", "elbow": [170,144,170], "bottom": 144, "reasons": ["shallow"] },
+    { "name": "depth equality", "elbow": [170,105,160], "bottom": 105, "reasons": ["shallow"] },
+    { "name": "return equality", "elbow": [170,104,155], "bottom": null, "reasons": [] },
+    { "name": "return above threshold", "elbow": [170,104,155,156], "bottom": 104, "reasons": [] },
+    { "name": "minimum and no duplicate", "elbow": [170,90,80,160,170], "back": [163,163,163,163,163], "bottom": 80, "reasons": [] },
+    { "name": "recovered back", "elbow": [170,90,160], "back": [170,162,170], "bottom": 90, "reasons": ["back_form"] },
+    { "name": "form fails on return", "elbow": [170,90,160], "back": [170,170,162], "bottom": 90, "reasons": ["back_form"] },
+    { "name": "two faults", "elbow": [170,120,170], "back": [170,162,170], "bottom": 120, "reasons": ["back_form","shallow"] }
+  ],
+  "visibilityLoss": [
+    { "lossMs": 100, "before": 120, "after": 120, "back": 170, "outcome": "shallow" },
+    { "lossMs": 100, "before": 90, "after": 90, "back": 162, "outcome": "back_form" },
+    { "lossMs": 150, "before": 90, "after": 90, "back": 170, "outcome": "ok" },
+    { "lossMs": 151, "before": 90, "after": 90, "back": 170, "outcome": "cancel" }
+  ],
+  "frameGaps": [
+    { "ms": 500,  "state": "TRACKING", "score": 1, "resetFilters": false },
+    { "ms": 501,  "state": "TRACKING", "score": 0, "resetFilters": true },
+    { "ms": 1500, "state": "TRACKING", "score": 0, "resetFilters": true },
+    { "ms": 1501, "state": "ALIGN",    "score": 0, "resetFilters": true }
+  ],
+  "roundStart": [
+    { "name": "delayed countdown top", "topMs": -1, "elbow": 170, "back": 170, "score": 0 },
+    { "name": "top at GO", "topMs": 0, "elbow": 156, "back": 163, "score": 1 },
+    { "name": "elbow equality", "topMs": 0, "elbow": 155, "back": 170, "score": 0 },
+    { "name": "back below minimum", "topMs": 0, "elbow": 170, "back": 162, "score": 0 },
+    { "name": "fresh top after GO", "topMs": 1, "elbow": 170, "back": 170, "score": 1 }
+  ],
+  "delivery": [
+    { "completionMs": -1, "receiptMs": 2, "corroborated": true, "eligible": false },
+    { "completionMs": 0, "receiptMs": 0, "corroborated": false, "eligible": true },
+    { "completionMs": 59850, "receiptMs": 59980, "corroborated": false, "eligible": true },
+    { "completionMs": 59999, "receiptMs": 60000, "corroborated": false, "eligible": false },
+    { "completionMs": 59999, "receiptMs": 60000, "corroborated": true, "eligible": true },
+    { "completionMs": 59950, "receiptMs": 60300, "corroborated": true, "eligible": true },
+    { "completionMs": 59950, "receiptMs": 60300, "corroborated": false, "eligible": false },
+    { "completionMs": 59950, "receiptMs": 60301, "corroborated": true, "eligible": false },
+    { "completionMs": 60000, "receiptMs": 60050, "corroborated": true, "eligible": false }
+  ],
+  "cadence": [
+    { "name": "first rep", "prior": [], "at": 1000, "short": false, "burst": false },
+    { "name": "666 ms", "prior": [1000], "at": 1666, "short": true, "burst": false },
+    { "name": "667 ms", "prior": [1000], "at": 1667, "short": false, "burst": false },
+    { "name": "700 ms compressed by jitter", "prior": [1150], "at": 1730, "short": true, "burst": false },
+    { "name": "twelfth", "prior": [1000,1750,2500,3250,4000,4750,5500,6250,7000,7750,8500], "at": 9250, "short": false, "burst": false },
+    { "name": "thirteenth", "prior": [1000,1750,2500,3250,4000,4750,5500,6250,7000,7750,8500,9250], "at": 10999, "short": false, "burst": true },
+    { "name": "oldest expires", "prior": [1000,1750,2500,3250,4000,4750,5500,6250,7000,7750,8500,9250], "at": 11000, "short": false, "burst": false },
+    { "name": "both flags", "prior": [1000,1750,2500,3250,4000,4750,5500,6250,7000,7750,8500,9250], "at": 9750, "short": true, "burst": true }
+  ]
+}

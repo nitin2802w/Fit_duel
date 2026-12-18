@@ -28,6 +28,7 @@ import { calculateAngle, isPlankOrientation } from "./geometry.js";
 import { Smoother } from "./smoother.js";
 import { Calibrator } from "./calibrator.js";
 import { PushupCounter } from "./counter.js";
+import { loadVisionAssets } from "./visionAssets.js";
 
 import type {
   FrameResult,
@@ -123,18 +124,19 @@ export class FitDuelEngine {
 
     const vision = await FilesetResolver.forVisionTasks(wasmLoaderUrl);
 
-    const landmarker = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath,
-        delegate: "CPU",
-      },
-      runningMode: "VIDEO",
-      numPoses: 1,
-      minPoseDetectionConfidence: 0.5,
-      minTrackingConfidence: 0.5,
-    });
-
-    return new FitDuelEngine(landmarker, options);
+    const assets = await loadVisionAssets(vision, modelAssetPath);
+    try {
+      const landmarker = await PoseLandmarker.createFromOptions(assets.fileset, {
+        baseOptions: { modelAssetBuffer: assets.modelAssetBuffer, delegate: "CPU" },
+        runningMode: "VIDEO",
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+      return new FitDuelEngine(landmarker, options);
+    } finally {
+      assets.release();
+    }
   }
 
   // ---------------------------------------------------------------------------

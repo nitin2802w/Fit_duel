@@ -1,0 +1,169 @@
+{
+  "exercise": "pushup",
+  "version": 1,
+  "release": "1.0",
+  "status": "approved",
+  "approval": {
+    "by": "FitDuel product owner",
+    "date": "2026-12-18",
+    "scope": "privateUnratedDuels",
+    "decisions": { "D1": "B", "D2": "B", "D3": "D", "D4": "B", "D5": "C", "D6": "C" }
+  },
+  "browser": {
+    "cameraView": "side",
+    "maxPoses": 1,
+    "minPoseDetectionConfidence": 0.5,
+    "minTrackingConfidence": 0.5,
+    "visibility": {
+      "requiredJoints": ["shoulder", "elbow", "wrist", "hip", "ankle"],
+      "missingValue": 0,
+      "sideScore": "minimum",
+      "select": "higherScore",
+      "tieSide": "left",
+      "minInclusive": 0.5
+    },
+    "geometry": {
+      "coordinates": "framePixels",
+      "elbowAngle": ["shoulder", "elbow", "wrist"],
+      "backAngle": ["shoulder", "hip", "ankle"],
+      "angleEmaAlpha": 0.4,
+      "tiltFromHorizontal": [["shoulder", "hip"], ["hip", "ankle"]],
+      "maxRawTiltDegInclusive": 40
+    },
+    "calibration": {
+      "continuousHoldMs": 1500,
+      "minElbowDegInclusive": 150,
+      "minBackDegInclusive": 155,
+      "baseline": "meanOfSmoothedSamples",
+      "down": { "subtractDeg": 65, "minDeg": 70, "maxDeg": 110 },
+      "up": { "subtractDeg": 15, "minDeg": 140, "maxDeg": 175 },
+      "minUpDownGapDeg": 20,
+      "back": { "subtractDeg": 12, "minDeg": 140, "maxDeg": 170 }
+    },
+    "attempt": {
+      "startBelowUpByDeg": 10,
+      "startComparison": "<",
+      "depthComparison": "<",
+      "returnComparison": ">",
+      "backComparison": ">=",
+      "backCheck": "candidateStartThroughReturn",
+      "invalidReasonPriority": ["back_form", "shallow"],
+      "liveCorrection": "firstInvalidReasonOnly",
+      "emitOnInvalidReturn": true,
+      "emitOnInterruption": false,
+      "pointsPerValidRep": 1
+    },
+    "tracking": {
+      "visibilityLoss": {
+        "appliesTo": "allModesDuringTracking",
+        "triggers": ["missingPose", "lowVisibility"],
+        "measureFrom": "firstUnreliableReading",
+        "graceMsInclusive": 150,
+        "duringGrace": "holdAttemptAndFormHistory",
+        "requireObservedDepthAndReturn": true,
+        "duringCalibration": "restartHold"
+      },
+      "interruptGapMsExclusive": 500,
+      "recalibrateGapMsExclusive": 1500,
+      "onFrameGapInterruption": {
+        "resetAngleFiltersBeforeNextReading": ["elbow", "back"],
+        "retainCalibrationUntilRecalibration": true,
+        "showRecoveryCue": true
+      },
+      "recalibrateVisibilityLossMsExclusive": 1500,
+      "interruptOn": ["visibilityGraceExceeded", "plankBreak", "frameGap"],
+      "rearm": "visiblePlankAboveUpWithValidBack",
+      "preserveCountOnRealign": true
+    },
+    "localEvent": {
+      "repCompleted": "candidateReturnedAboveUp",
+      "valid": "depthAndBackPassed",
+      "invalidReasons": "allDistinctFailuresInPriorityOrder",
+      "confidence": "returnFrameSideScore",
+      "elbowAngle": "minimumSmoothedElbowDeg",
+      "backAngle": "returnFrameSmoothedBackDeg",
+      "timestamp": "millisecondsSinceFirstProcessedFrame"
+    },
+    "formSummary": {
+      "scope": "localCompletedAttempts",
+      "metrics": ["completed", "valid", "invalid", "shallow", "back_form", "both"],
+      "countInvalidOncePerAttempt": true,
+      "formAccuracy": "validDividedByCompleted",
+      "accuracyWhenEmpty": null
+    }
+  },
+  "match": {
+    "mode": "private",
+    "rated": false,
+    "players": 2,
+    "prepMs": 15000,
+    "countdownMs": 3000,
+    "durationMs": 60000,
+    "graceMs": 10000,
+    "requireBothReady": true,
+    "preStartFailure": "void",
+    "onGo": {
+      "retainCalibration": true,
+      "clearCandidate": true,
+      "resetAngleFilters": true,
+      "resetRoundScore": true,
+      "resetFormSummary": true,
+      "requireFreshTop": true,
+      "topFrameTime": "atOrAfterGo",
+      "topCondition": "visiblePlankAboveUpWithValidBack",
+      "extraHoldMs": 0,
+      "whileWaitingForTop": "promptReturnAndKeepClockRunning"
+    },
+    "clockContinuesDuringInterruption": true,
+    "resume": "snapshotThenRecalibrate",
+    "allowOfflineSubmissions": false,
+    "singleAbsenceBeforeEnd": "forfeit",
+    "bothAbsentAtFirstGraceExpiryOrEnd": "void",
+    "graceExpiryAtEnd": "settleByScoreAfterSubmissionReview",
+    "liveResignation": "forfeit",
+    "platformIncidentAffectingOutcome": "void",
+    "winner": "higherAcceptedScore",
+    "equalScores": "draw",
+    "rematch": "newUnratedPrivateMatch",
+    "rematchRequiresBothPlayers": true,
+    "rematchRequiresFreshCalibration": true
+  },
+  "server": {
+    "clock": "trustedGatewayReceiptTime",
+    "completionWindow": "[startsAt,endsAt)",
+    "submissionGrace": {
+      "durationMsInclusive": 300,
+      "startsAt": "endsAt",
+      "requiresCorroboratedPreBuzzerCompletion": true,
+      "clientTimestampAloneSufficient": false,
+      "extendsPlay": false,
+      "settleAfter": "receiptWindowClosedAndEligibleSubmissionsProcessed"
+    },
+    "firstSequence": 1,
+    "deduplicateBy": ["matchId", "playerId", "eventId"],
+    "sequenceScope": ["matchId", "playerId"],
+    "decisionOrder": ["local_invalid", "low_confidence", "ok"],
+    "minConfidenceBpInclusive": 5000,
+    "cadenceMonitoring": {
+      "mode": "monitorOnly",
+      "scope": "acceptedRepsPerPlayerPerMatch",
+      "flagSpacingUnderMs": 667,
+      "rollingWindowMs": 10000,
+      "rollingWindow": "(t-windowMs,t]",
+      "flagCountAboveIncludingCurrent": 12,
+      "affectsScore": false,
+      "allowSanctionsForSpeedAlone": false
+    },
+    "flagClockDriftMsExclusive": 500,
+    "pointsPerAcceptance": 1,
+    "pointsPerRejection": 0,
+    "wire": {
+      "protocol": 1,
+      "type": "rep",
+      "fields": ["v", "type", "matchId", "epoch", "eventId", "seq", "elapsedMs", "valid", "confidenceBp", "bottomCd", "backCd"],
+      "confidenceScale": 10000,
+      "angleScale": 100,
+      "rounding": "nearestHalfUp"
+    }
+  }
+}
