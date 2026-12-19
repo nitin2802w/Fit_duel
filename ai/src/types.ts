@@ -53,6 +53,20 @@ export type CalibrationStatus =
 // ---------------------------------------------------------------------------
 export type RepStage = "up" | "down";
 
+export type InvalidReason = "back_form" | "shallow";
+
+/** Local counts for completed attempts. The two reason counts can overlap. */
+export interface FormSummary {
+  readonly completed: number;
+  readonly valid: number;
+  readonly invalid: number;
+  readonly shallow: number;
+  readonly back_form: number;
+  readonly both: number;
+  /** Fraction of valid attempts, or null before the first completion. */
+  readonly formAccuracy: number | null;
+}
+
 export type RepFeedback =
   | "Wait for GO"
   | "Return to the starting position"
@@ -62,8 +76,8 @@ export type RepFeedback =
   | "Realign to resume"
   | "Go!"
   | "Good rep!"
-  | "Go lower - not full range of motion"
-  | "Keep your back/hips in a straight line"
+  | "Go lower"
+  | "Keep your back and hips straight"
   | "Lost tracking - hold position..."
   | "Not in plank position - counting paused";
 
@@ -130,6 +144,8 @@ export interface FrameResult {
 export interface RepEvent {
   repCompleted: boolean;
   valid: boolean;
+  /** Local only, in correction priority order. Empty for a valid rep. */
+  invalidReasons: readonly InvalidReason[];
   confidence: number;
   elbowAngle: number;
   backAngle: number;

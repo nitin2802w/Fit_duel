@@ -7,8 +7,13 @@
  * See /docs/rep-validity-rules.md for the full spec.
  */
 
-import type { RepFeedback, RepStage, RepState } from "./types.js";
+import type { InvalidReason, RepFeedback, RepStage, RepState } from "./types.js";
 import { rules } from "./rules.js";
+
+const corrections: Record<InvalidReason, RepFeedback> = {
+  back_form: "Keep your back and hips straight",
+  shallow: "Go lower",
+};
 
 export interface CounterOptions {
   downThresh: number;
@@ -56,7 +61,7 @@ export class PushupCounter {
 
   private waitingFor: "start" | "recovery" | null = null;
   private attempting = false;
-  completed: { valid: boolean; bottom: number } | null = null;
+  completed: { valid: boolean; bottom: number; invalidReasons: readonly InvalidReason[] } | null = null;
 
   /** Retain personalized thresholds, but require a new top before any descent. */
   startRound(): void {
@@ -96,13 +101,17 @@ export class PushupCounter {
     if (elbowAngle < this.downThresh) this._stage = "down";
 
     if (elbowAngle > this.upThresh) {
-      const deep = this._stage === "down";
-      const valid = deep && !this.backBrokeForm;
-      this.completed = { valid, bottom: this.minElbowInRep };
+      // Evaluate the latched failures once, in the order specified by the approved rules.
+      const invalidReasons = rules.attempt.invalidReasonPriority.filter(
+        (reason): reason is InvalidReason =>
+          (reason === "back_form" && this.backBrokeForm) ||
+          (reason === "shallow" && this._stage !== "down"),
+      );
+      const first = invalidReasons[0];
+      const valid = first === undefined;
+      this.completed = { valid, bottom: this.minElbowInRep, invalidReasons };
       if (valid) this._count += rules.attempt.pointsPerValidRep;
-      this._feedback = valid ? "Good rep!" : !deep
-        ? "Go lower - not full range of motion"
-        : "Keep your back/hips in a straight line";
+      this._feedback = valid ? "Good rep!" : corrections[first];
       this._stage = "up";
       this.attempting = false;
       this.minElbowInRep = 180;

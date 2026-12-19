@@ -110,6 +110,95 @@ describe("v1 measurement settings", () => {
   );
 });
 
+describe("D3 · completed attempts and local form summary", () => {
+  it.each([
+    { angle: 90, back: 170, reasons: [], cue: "Good rep!" },
+    { angle: 120, back: 170, reasons: ["shallow"], cue: "Go lower" },
+    { angle: 90, back: 162, reasons: ["back_form"], cue: "Keep your back and hips straight" },
+    { angle: 120, back: 162, reasons: ["back_form", "shallow"], cue: "Keep your back and hips straight" },
+  ])("reports $reasons for elbow $angle and back $back, with one live cue", async row => {
+    const { frame, hold, engine, events } = await session();
+    hold();
+    frame(row.angle, { back: row.back });
+    frame(row.angle, { back: row.back }); // Repeated faults count once.
+    frame(0);
+    frame(row.angle, { back: 175, delta: 150 }); // Prior faults survive recovery.
+    expect(events).toHaveLength(0);
+    const top = frame();
+    frame(); // Staying at the top cannot duplicate the event.
+    expect(events).toHaveLength(1);
+    const valid = row.reasons.length === 0;
+    expect(events[0]).toMatchObject({ repCompleted: true, valid, invalidReasons: row.reasons });
+    expect(top.rep.count).toBe(Number(valid));
+    expect(top.rep.feedback).toBe(row.cue);
+    expect(engine.formSummary).toEqual({
+      completed: 1, valid: Number(valid), invalid: Number(!valid),
+      shallow: Number(row.angle === 120), back_form: Number(row.back === 162),
+      both: Number(row.reasons.length === 2), formAccuracy: Number(valid),
+    });
+  });
+
+  it("reconciles 35 completed attempts with overlapping faults and excludes cancellations", async () => {
+    const { frame, hold, engine, events } = await session();
+    hold();
+    const empty = engine.formSummary;
+    for (let i = 0; i < 30; i++) {
+      frame(90);
+      frame();
+    }
+    const beforeFaults = engine.formSummary;
+    for (const [angle, back] of [[120, 170], [120, 170], [90, 162], [120, 162], [120, 162]] as const) {
+      frame(angle, { back });
+      frame();
+    }
+    frame(120, { back: 162 });
+    frame(0);
+    frame(170, { delta: 151 });
+    frame(80);
+    frame(170, { delta: 501 });
+    frame(120, { back: 162 }); // Still incomplete at the end.
+    expect(events).toHaveLength(35);
+    expect(empty).toMatchObject({ completed: 0, formAccuracy: null });
+    expect(beforeFaults).toMatchObject({ completed: 30, formAccuracy: 1 });
+    expect(engine.formSummary).toEqual({
+      completed: 35, valid: 30, invalid: 5, shallow: 4, back_form: 3, both: 2, formAccuracy: 30 / 35,
+    });
+  });
+
+  it("excludes interrupted attempts and preserves earlier results across realignment", async () => {
+    const { frame, hold, events, engine } = await session();
+    hold();
+    frame(120, { back: 162 });
+    frame(80, { vertical: true });
+    frame();
+    expect(events).toHaveLength(0);
+    expect(engine.formSummary.formAccuracy).toBeNull();
+    frame(90);
+    frame(170, { back: 162 }); // Failure on the return frame only.
+    frame(120, { back: 162 });
+    engine.realign();
+    hold();
+    frame(90);
+    frame();
+    expect(events.map(e => e.invalidReasons)).toEqual([["back_form"], []]);
+    expect(engine.formSummary).toEqual({
+      completed: 2, valid: 1, invalid: 1, shallow: 0, back_form: 1, both: 0, formAccuracy: 0.5,
+    });
+  });
+
+  it("reports both faults locally without adding them to round status or duplicating an invalid rep", async () => {
+    const { frame, engine, events } = await competition();
+    frame();
+    for (let i = 0; i < 6; i++) frame(120, { back: 150 });
+    for (let i = 0; i < 6; i++) frame();
+    const top = frame();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.invalidReasons).toEqual(["back_form", "shallow"]);
+    expect(top.round).toEqual({ phase: "live", elapsedMs: 1300, completed: 1, valid: 0, invalid: 1 });
+    expect(engine.formSummary).toMatchObject({ back_form: 1, shallow: 1, both: 1, formAccuracy: 0 });
+  });
+});
+
 describe("D4 · competition round start", () => {
   it.each(cases.roundStart)("$name", async ({ topMs, elbow, back, score }) => {
     const { frame, events } = await competition();
@@ -218,6 +307,7 @@ describe("D4 · competition round start", () => {
       for (let i = 0; i < 6; i++) frame();
     }
     expect(events.map(e => e.valid)).toEqual([true, false]);
+    expect(engine.formSummary).toMatchObject({ shallow: 1, formAccuracy: 0.5 });
     while (run.timeMs < goAtMs + match.durationMs - 1000) frame();
     for (let i = 0; i < 6; i++) frame(80);
     for (let i = 0; i < 3; i++) frame();
@@ -236,6 +326,9 @@ describe("D4 · competition round start", () => {
     const newRound = frame();
     expect(newRound.round).toEqual({ phase: "live", elapsedMs: 0, completed: 0, valid: 0, invalid: 0 });
     expect(newRound.rep.count).toBe(0);
+    expect(engine.formSummary).toEqual({
+      completed: 0, valid: 0, invalid: 0, shallow: 0, back_form: 0, both: 0, formAccuracy: null,
+    });
   });
 
   it("requires competition mode, a calibrated player and a finite GO time", async () => {
@@ -282,8 +375,7 @@ describe("tracking with synthetic poses", () => {
     if (row.outcome === "cancel") return;
     expect(events[0]?.valid).toBe(row.outcome === "ok");
     expect(events[0]?.elbowAngle).toBeCloseTo(row.before);
-    if (row.outcome === "back_form") expect(top.rep.feedback).toContain("back/hips");
-    if (row.outcome === "shallow") expect(top.rep.feedback).toContain("Go lower");
+    expect(events[0]?.invalidReasons).toEqual(row.outcome === "ok" ? [] : [row.outcome]);
   });
 
   it.each([150, 151])("D1 · checks a returning top after %i ms before crediting observed depth", async delta => {

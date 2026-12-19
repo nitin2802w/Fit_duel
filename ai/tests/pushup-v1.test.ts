@@ -32,7 +32,11 @@ describe("FD-01.4 · approved push-up policy", () => {
       bottomCd: Math.round(89.5 * server.wire.angleScale),
       backCd: Math.round(168 * server.wire.angleScale),
     });
-    expect(server.wire.fields).not.toContain("invalidReasons");
+    for (const local of ["invalidReasons", "formSummary", ...browser.formSummary.metrics, "formAccuracy"]) {
+      if (local === "valid") continue; // A single attempt's validity is part of the wire contract.
+      expect(server.wire.fields).not.toContain(local);
+      expect(example).not.toHaveProperty(local);
+    }
   });
 });
 
@@ -114,7 +118,7 @@ describe("v1.0 · actual counter on smoothed input", () => {
       if (counter.completed) events.push(counter.completed);
     }
     const valid = reasons.length === 0;
-    expect(events).toEqual(bottom === null ? [] : [{ bottom, valid }]);
+    expect(events).toEqual(bottom === null ? [] : [{ bottom, valid, invalidReasons: reasons }]);
     expect(counter.count).toBe(Number(bottom !== null && valid));
   });
 
@@ -129,37 +133,5 @@ describe("v1.0 · actual counter on smoothed input", () => {
     }
     c.update(90, 170);
     expect(c.update(160, 170).count).toBe(8);
-  });
-});
-
-// D1, D2 and D4 run through the engine in engine.test.ts.
-describe("v1.0 · form feedback contract", () => {
-
-  it("D3 · keeps both reasons and shows alignment first", () => {
-    const failures = cases.attempts.filter(row => row.reasons.length);
-    for (const row of failures) {
-      const detected = browser.attempt.invalidReasonPriority.filter(reason =>
-        reason === "back_form" ? row.back?.some(angle => angle < thresholds.backStraightMin)
-          : row.bottom! >= thresholds.downThresh);
-      expect(detected).toEqual(row.reasons);
-    }
-    expect(browser.attempt.liveCorrection).toBe("firstInvalidReasonOnly");
-  });
-
-  it("D3 · reconciles the 35-attempt example without adding overlapping failures twice", () => {
-    const summary = browser.formSummary;
-    const attempts = [
-      ...Array.from({ length: 30 }, (): string[] => []),
-      ["shallow"], ["shallow"], ["back_form"], ["back_form", "shallow"], ["back_form", "shallow"],
-    ];
-    const invalid = attempts.filter(reasons => reasons.length > 0);
-    const shallow = invalid.filter(r => r.includes("shallow")).length;
-    const back = invalid.filter(r => r.includes("back_form")).length;
-    const both = invalid.filter(r => r.length === 2).length;
-    expect([shallow, back, both]).toEqual([4, 3, 2]);
-    expect(invalid).toHaveLength(shallow + back - both);
-    expect(((1 - invalid.length / attempts.length) * 100).toFixed(1)).toBe("85.7");
-    expect(summary.accuracyWhenEmpty).toBeNull();
-    expect(browser.formSummary.countInvalidOncePerAttempt).toBe(true);
   });
 });

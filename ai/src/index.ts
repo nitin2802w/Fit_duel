@@ -12,6 +12,8 @@ export type { FitDuelEngineOptions } from "./engine.js";
 // Types (event contract)
 export type {
   FrameResult,
+  FormSummary,
+  InvalidReason,
   RoundStart,
   RoundStatus,
   RepEvent,

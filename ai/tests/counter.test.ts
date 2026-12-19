@@ -44,7 +44,8 @@ describe("PushupCounter", () => {
     c.update(90, 140); // down + back break (140 < 155)
     c.update(160, 160); // up
     expect(c.count).toBe(0);
-    expect(c.feedback).toBe("Keep your back/hips in a straight line");
+    expect(c.feedback).toBe("Keep your back and hips straight");
+    expect(c.completed?.invalidReasons).toEqual(["back_form"]);
   });
 
   it("rejects rep without sufficient depth", () => {

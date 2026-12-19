@@ -25,10 +25,12 @@ import { calculateAngle, isPlankOrientation } from "./geometry.js";
 import { Smoother } from "./smoother.js";
 import { Calibrator } from "./calibrator.js";
 import { PushupCounter } from "./counter.js";
+import { emptySummary, recordAttempt } from "./formSummary.js";
 import { loadVisionAssets } from "./visionAssets.js";
 
 import type {
   FrameResult,
+  FormSummary,
   RepEvent,
   RepState,
   RoundStart,
@@ -78,9 +80,15 @@ export class FitDuelEngine {
   private lostSince: number | null = null;
   private sessionStartMs: number | null = null;
   private lastFrame: { capturedAtMs: number; result: FrameResult } | null = null;
-  private readonly round: RoundStatus | null;
+  private readonly round: Pick<RoundStatus, "phase" | "elapsedMs"> | null;
   private goAtMs: number | null = null;
   private calibratedAtMs: number | null = null;
+  private summary = emptySummary;
+
+  /** Current solo session or competition round, including completed attempts only. */
+  get formSummary(): FormSummary {
+    return this.summary;
+  }
 
   // Prevent direct construction — use FitDuelEngine.create()
   private constructor(
@@ -92,7 +100,7 @@ export class FitDuelEngine {
     this.onFrame = options.onFrame;
     this.onRepEvent = options.onRepEvent;
     this.round = options.mode === "competition"
-      ? { phase: "waiting", elapsedMs: 0, completed: 0, valid: 0, invalid: 0 }
+      ? { phase: "waiting", elapsedMs: 0 }
       : null;
     this.elbowSmoother = new Smoother(settings.alpha);
     this.backSmoother = new Smoother(settings.alpha);
@@ -224,14 +232,11 @@ export class FitDuelEngine {
         if (round?.phase === "awaitingTop" && !counter.needsTop) round.phase = "live";
         const attempt = counter.completed;
         if (attempt) {
-          if (round) {
-            round.completed++;
-            if (attempt.valid) round.valid++;
-            else round.invalid++;
-          }
+          this.summary = recordAttempt(this.summary, attempt.invalidReasons);
           this.onRepEvent?.({
             repCompleted: true,
             valid: attempt.valid,
+            invalidReasons: attempt.invalidReasons,
             confidence,
             elbowAngle: attempt.bottom,
             backAngle,
@@ -245,9 +250,10 @@ export class FitDuelEngine {
           : counter.needsTop ? "Return to straight arms" : "Lost tracking - hold position...";
       }
     }
+    const { completed, valid, invalid } = this.summary;
     const frameResult: FrameResult = {
       timestamp: sessionTs,
-      ...(round && { round: { ...round } }),
+      ...(round && { round: { ...round, completed, valid, invalid } }),
       detected,
       confidence,
       isPlank,
@@ -287,7 +293,7 @@ export class FitDuelEngine {
       this.counter = null;
       this.round.phase = "waiting";
       this.round.elapsedMs = 0;
-      this.round.completed = this.round.valid = this.round.invalid = 0;
+      this.summary = emptySummary;
       this.goAtMs = null;
     }
     this._enterAlign();
@@ -308,7 +314,7 @@ export class FitDuelEngine {
     if (round.phase === "countdown") {
       this.resetFilters();
       this.counter?.startRound();
-      round.completed = round.valid = round.invalid = 0;
+      this.summary = emptySummary;
       round.phase = "awaitingTop";
     }
     round.elapsedMs = Math.min(capturedAtMs - this.goAtMs, roundDurationMs);

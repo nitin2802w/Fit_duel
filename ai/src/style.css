@@ -76,6 +76,10 @@ h2{font-size:20px;letter-spacing:-.4px}
 #phase{font-weight:700;color:var(--green);font-size:20px;margin-bottom:32px}
 #cue{font-size:26px;margin:6px 0}
 #result{font-size:32px;margin:12px 0;font-weight:800}
+#form-summary{display:grid;grid-template-columns:1fr auto;gap:7px 16px;margin:14px 0 0;padding-top:14px;border-top:1px solid #ffffff24;font-size:14px}
+#form-summary dt{color:var(--muted)}
+#form-summary dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+#form-summary #form-accuracy{color:var(--green)}
 progress{accent-color:var(--green);width:100%;margin-top:20px}
 dialog{color:white;width:min(440px,94vw);border:1px solid #494844;padding:28px}
 dialog::backdrop{background:#0009}

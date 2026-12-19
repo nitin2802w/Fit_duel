@@ -11,6 +11,7 @@ const finish = get("#finish");
 const align = get("#align");
 const cue = get("#cue");
 const detail = get("#detail");
+const summaryPanel = get("#form-summary");
 const phase = get("#phase");
 const label = get("#label");
 const count = get("#count");
@@ -22,7 +23,6 @@ let stream: MediaStream | undefined;
 let engine: FitDuelEngine | undefined;
 let frame = 0;
 let started: number | undefined;
-let rejected = 0;
 let previousVideoTime = -1;
 
 function release() {
@@ -50,6 +50,7 @@ function stop() {
   if (!start.hidden) return;
   const seconds = goal.mode === "timed" ? Math.min(elapsed(),goal.timed) : elapsed();
   const reps = Number(count.textContent);
+  const summary = engine?.formSummary;
   if (started !== undefined) save(reps,seconds);
   release();
   get("#result").hidden = started === undefined;
@@ -59,7 +60,17 @@ function stop() {
   get("#instructions").textContent = "Camera off. Start again whenever you are ready.";
   label.textContent = "SESSION SUMMARY";
   cue.textContent = count.textContent + (count.textContent === "1" ? " valid rep" : " valid reps");
-  detail.textContent = rejected + " completed attempts rejected for depth or form.";
+  if (started !== undefined && summary) {
+    detail.textContent = `${summary.completed} completed · ${summary.invalid} invalid`;
+    get("#form-accuracy").textContent = summary.formAccuracy === null
+      ? "—" : (summary.formAccuracy * 100).toFixed(1) + "%";
+    get("#form-shallow").textContent = String(summary.shallow);
+    get("#form-back").textContent = String(summary.back_form);
+    get("#form-both").textContent = String(summary.both);
+    summaryPanel.hidden = false;
+  } else {
+    detail.textContent = "Calibration ended before training started.";
+  }
   start.textContent = "Start again";
 }
 
@@ -111,7 +122,9 @@ function render(result: FrameResult) {
       ? "Keep your whole body in view."
       : !result.isPlank || message === "Return to straight arms"
       ? "Show a full plank with straight arms and level hips to resume."
-      : "Lower your body, then fully extend your arms.";
+      : message === "Go!" || message === "Tracking restored"
+      ? "Lower your body, then fully extend your arms."
+      : "";
   }
   if (cue.textContent !== message) cue.textContent = message;
 }
@@ -119,7 +132,7 @@ function render(result: FrameResult) {
 async function begin() {
   if (start.hidden) return;
   const id = ++generation;
-  rejected = 0;
+  summaryPanel.hidden = true;
   previousVideoTime = -1;
   started = undefined;
   count.textContent = "0";
@@ -161,7 +174,7 @@ async function begin() {
     if (generation !== id) return;
     const tracker = await FitDuelEngine.create({
       onFrame: render,
-      onRepEvent: event => { if (!event.valid) rejected++; else chime(); },
+      onRepEvent: event => { if (event.valid) chime(); },
     });
     if (generation !== id) return tracker.destroy();
     engine = tracker;
