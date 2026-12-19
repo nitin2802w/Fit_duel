@@ -8,6 +8,8 @@
 // Main engine
 export { FitDuelEngine } from "./engine.js";
 export type { FitDuelEngineOptions } from "./engine.js";
+export { createCompetitionAdapter } from "./competitionAdapter.js";
+export type { CompetitionAdapterOptions, CompetitionRepMessage } from "./competitionAdapter.js";
 
 // Types (event contract)
 export type {

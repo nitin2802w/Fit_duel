@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { FitDuelEngine, type FitDuelEngineOptions, type RepEvent } from "../src/index";
+import {
+  createCompetitionAdapter, FitDuelEngine, type CompetitionRepMessage,
+  type FitDuelEngineOptions, type RepEvent,
+} from "../src/index";
 import cases from "../../tests/fixtures/pushup.v1.json";
 import { browser, match } from "../../rulesets/pushup.v1.json";
 
@@ -18,7 +21,10 @@ async function session(options: FitDuelEngineOptions = { smootherAlpha: 1 }) {
   createDetector.mockResolvedValue(detector);
   const engine = await FitDuelEngine.create({
     ...options,
-    onRepEvent: e => events.push(e),
+    onRepEvent: event => {
+      events.push(event);
+      options.onRepEvent?.(event);
+    },
   });
   let ms = 0;
   const video = { videoWidth: 500, videoHeight: 500 };
@@ -45,8 +51,8 @@ async function session(options: FitDuelEngineOptions = { smootherAlpha: 1 }) {
   return { frame, hold, events, video, engine, get timeMs() { return ms; } };
 }
 
-async function competition() {
-  const run = await session({ mode: "competition" });
+async function competition(options: Pick<FitDuelEngineOptions, "onRepEvent"> = {}) {
+  const run = await session({ ...options, mode: "competition" });
   run.hold();
   const goAtMs = run.timeMs + 100;
   run.engine.startRound({ goAtMs });
@@ -342,6 +348,42 @@ describe("D4 · competition round start", () => {
       expect(() => run.engine.startRound({ goAtMs })).toThrow(RangeError);
     }
     expect(() => run.frame(170, { delta: NaN })).toThrow(RangeError);
+  });
+});
+
+describe("FD-02.5 · engine to competition adapter", () => {
+  it.each([-0.25, 0, 0.25])("handles a return %f ms from the buzzer on the capture clock", async offset => {
+    const { matchId, eventId, epoch } = cases.repMessage;
+    const createEventId = vi.fn(() => eventId);
+    const convert = createCompetitionAdapter({ matchId, epoch, createEventId });
+    const messages: CompetitionRepMessage[] = [];
+    const run = await competition({
+      onRepEvent: event => {
+        const message = convert(event);
+        if (message) messages.push(message);
+      },
+    });
+    const { frame, goAtMs } = run;
+    frame(); // Qualify at GO.
+    while (run.timeMs < goAtMs + match.durationMs - 1000) frame(170, { delta: 500 });
+    for (let i = 0; i < 6; i++) frame(80);
+    for (let i = 0; i < 3; i++) frame();
+    expect(messages).toHaveLength(0);
+    const top = frame(170, { delta: 100 + offset, ankle: 0.925 });
+    expect(run.timeMs).toBe(goAtMs + match.durationMs + offset);
+    if (offset < 0) {
+      expect(top.timestamp).toBeGreaterThan(match.durationMs);
+      expect(messages).toEqual([{
+        v: 1, type: "rep", matchId, epoch, eventId, seq: 1,
+        elapsedMs: 59_999, valid: true, confidenceBp: 9250, bottomCd: 8420, backCd: 18_000,
+      }]);
+      expect(createEventId).toHaveBeenCalledOnce();
+    } else {
+      expect(top.round?.phase).toBe("ended");
+      expect(run.events).toHaveLength(0);
+      expect(messages).toHaveLength(0);
+      expect(createEventId).not.toHaveBeenCalled();
+    }
   });
 });
 
