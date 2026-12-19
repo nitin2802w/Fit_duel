@@ -54,6 +54,9 @@ export type CalibrationStatus =
 export type RepStage = "up" | "down";
 
 export type RepFeedback =
+  | "Wait for GO"
+  | "Return to the starting position"
+  | "Round complete"
   | "Return to straight arms"
   | "Tracking restored"
   | "Realign to resume"
@@ -70,6 +73,20 @@ export interface RepState {
   feedback: RepFeedback;
 }
 
+export interface RoundStart {
+  /** Synchronized GO mapped to the same monotonic clock as frame capture. */
+  goAtMs: number;
+}
+
+/** Local competition measurements. The match server owns the accepted score. */
+export interface RoundStatus {
+  phase: "waiting" | "countdown" | "awaitingTop" | "live" | "ended";
+  elapsedMs: number;
+  completed: number;
+  valid: number;
+  invalid: number;
+}
+
 // ---------------------------------------------------------------------------
 // The structured event emitted to the application on each frame.
 // Only small events like this are ever sent to the server — never video.
@@ -77,6 +94,9 @@ export interface RepState {
 export interface FrameResult {
   /** Milliseconds since the session started. */
   timestamp: number;
+
+  /** Competition only. Elapsed time advances even while waiting for a top. */
+  round?: RoundStatus;
 
   /** Whether a pose was detected with sufficient confidence. */
   detected: boolean;
@@ -105,7 +125,7 @@ export interface FrameResult {
 
 // ---------------------------------------------------------------------------
 // Rep event — emitted once per completed rep attempt (valid or invalid).
-// This is the payload sent over the wire to the server.
+// Local measurement for the competition adapter or the solo UI.
 // ---------------------------------------------------------------------------
 export interface RepEvent {
   repCompleted: boolean;
@@ -113,5 +133,8 @@ export interface RepEvent {
   confidence: number;
   elbowAngle: number;
   backAngle: number;
+  /** Milliseconds since the first processed frame, including calibration. */
   timestamp: number;
+  /** Competition only. Unrounded return-frame capture time relative to GO. */
+  roundElapsedMs?: number;
 }

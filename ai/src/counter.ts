@@ -47,34 +47,40 @@ export class PushupCounter {
   }
 
   get needsTop(): boolean {
-    return !this.armed;
+    return this.waitingFor !== null;
   }
 
   get state(): RepState {
     return { count: this._count, stage: this._stage, feedback: this._feedback };
   }
 
-
-  private armed = true;
+  private waitingFor: "start" | "recovery" | null = null;
   private attempting = false;
   completed: { valid: boolean; bottom: number } | null = null;
 
+  /** Retain personalized thresholds, but require a new top before any descent. */
+  startRound(): void {
+    this._count = 0;
+    this.waitingFor = "start";
+    this.interrupt();
+  }
+
   interrupt(): void {
-    this.armed = false;
+    this.waitingFor ??= "recovery";
     this.attempting = false;
     this._stage = "up";
     this.minElbowInRep = 180;
     this.backBrokeForm = false;
     this.completed = null;
-    this._feedback = "Return to straight arms";
+    this._feedback = this.waitingFor === "start" ? "Return to the starting position" : "Return to straight arms";
   }
 
   update(elbowAngle: number, backAngle: number): RepState {
     this.completed = null;
-    if (!this.armed) {
+    if (this.waitingFor) {
       if (elbowAngle > this.upThresh && backAngle >= this.backStraightMin) {
-        this.armed = true;
-        this._feedback = "Tracking restored";
+        this._feedback = this.waitingFor === "start" ? "Go!" : "Tracking restored";
+        this.waitingFor = null;
       }
       return this.state;
     }

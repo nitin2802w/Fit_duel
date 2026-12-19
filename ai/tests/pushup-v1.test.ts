@@ -8,7 +8,7 @@ import { PushupCounter } from "../src/counter";
 import { deriveThresholds, isPlankOrientation, MAX_BODY_TILT_DEG } from "../src/geometry";
 import { analyzePose } from "../src/poseAnalyzer";
 
-const { browser, match, server } = rules;
+const { browser, server } = rules;
 const thresholds = deriveThresholds(170, 175);
 
 describe("FD-01.4 · approved push-up policy", () => {
@@ -132,8 +132,8 @@ describe("v1.0 · actual counter on smoothed input", () => {
   });
 });
 
-// D1 and D2 run through the engine in engine.test.ts.
-describe("v1.0 · cues and round-start contracts", () => {
+// D1, D2 and D4 run through the engine in engine.test.ts.
+describe("v1.0 · form feedback contract", () => {
 
   it("D3 · keeps both reasons and shows alignment first", () => {
     const failures = cases.attempts.filter(row => row.reasons.length);
@@ -161,16 +161,5 @@ describe("v1.0 · cues and round-start contracts", () => {
     expect(((1 - invalid.length / attempts.length) * 100).toFixed(1)).toBe("85.7");
     expect(summary.accuracyWhenEmpty).toBeNull();
     expect(browser.formSummary.countInvalidOncePerAttempt).toBe(true);
-  });
-
-  it.each(cases.roundStart)("D4 · $name", ({ topMs, elbow, back, score }) => {
-    const c = new PushupCounter(thresholds);
-    c.update(90, 170); // countdown descent
-    if (match.onGo.clearCandidate && match.onGo.requireFreshTop) c.interrupt();
-    if (topMs >= 0) c.update(elbow, back);
-    expect(c.completed).toBeNull();
-    c.update(90, 170);
-    expect(c.update(170, 170).count).toBe(score);
-    expect(c.completed?.valid ?? false).toBe(Boolean(score));
   });
 });

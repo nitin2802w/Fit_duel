@@ -1,7 +1,8 @@
-import { browser } from "../../rulesets/pushup.v1.json";
+import { browser, match } from "../../rulesets/pushup.v1.json";
 
 // Asset preparation checks this policy against the approved v1 digest.
 export const rules = browser;
+export const roundDurationMs = match.durationMs;
 export const holdSeconds = rules.calibration.continuousHoldMs / 1000;
 
 export type MeasurementOptions =

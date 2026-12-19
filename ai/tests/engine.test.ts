@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { FitDuelEngine, type FitDuelEngineOptions, type RepEvent } from "../src/index";
 import cases from "../../tests/fixtures/pushup.v1.json";
-import { browser } from "../../rulesets/pushup.v1.json";
+import { browser, match } from "../../rulesets/pushup.v1.json";
 
 const detector = vi.hoisted(() => ({ detectForVideo: vi.fn(), close: vi.fn() }));
 const createDetector = vi.hoisted(() => vi.fn());
@@ -42,7 +42,15 @@ async function session(options: FitDuelEngineOptions = { smootherAlpha: 1 }) {
     for (let i = 0; i < 15; i++) frame(170, { back: 175 });
     expect(frame(170, { back: 175 }).appState).toBe("TRACKING");
   }
-  return { frame, hold, events, video, engine };
+  return { frame, hold, events, video, engine, get timeMs() { return ms; } };
+}
+
+async function competition() {
+  const run = await session({ mode: "competition" });
+  run.hold();
+  const goAtMs = run.timeMs + 100;
+  run.engine.startRound({ goAtMs });
+  return Object.assign(run, { goAtMs });
 }
 
 describe("v1 measurement settings", () => {
@@ -102,6 +110,148 @@ describe("v1 measurement settings", () => {
   );
 });
 
+describe("D4 · competition round start", () => {
+  it.each(cases.roundStart)("$name", async ({ topMs, elbow, back, score }) => {
+    const { frame, events } = await competition();
+    const first = frame(elbow, { delta: 100 + topMs, back });
+    expect(first.round).toEqual({
+      phase: topMs < 0 ? "countdown" : score ? "live" : "awaitingTop",
+      elapsedMs: Math.max(0, topMs), completed: 0, valid: 0, invalid: 0,
+    });
+    if (topMs >= 0) {
+      expect(first.elbowAngle).toBeCloseTo(elbow);
+      expect(first.backAngle).toBeCloseTo(back);
+      expect(first.rep.feedback).toBe(score ? "Go!" : "Return to the starting position");
+    }
+    // Use the actual competition filter for the full descent and return.
+    for (let i = 0; i < 6; i++) frame(90);
+    for (let i = 0; i < 6; i++) frame(170);
+    const last = frame();
+    expect(last.rep.count).toBe(score);
+    expect(last.round).toMatchObject({ phase: "live", completed: score, valid: score, invalid: 0 });
+    expect(events).toHaveLength(score);
+  });
+
+  it("ignores practice reps, resets both filters at GO and keeps session time separate", async () => {
+    const run = await session({ mode: "competition" });
+    run.hold();
+    for (let i = 0; i < 6; i++) run.frame(80);
+    for (let i = 0; i < 6; i++) run.frame();
+    expect(run.frame().round?.phase).toBe("waiting");
+    const goAtMs = run.timeMs + match.countdownMs;
+    run.engine.startRound({ goAtMs });
+    for (let i = 0; i < 29; i++) {
+      const prep = run.frame(i < 8 || i > 20 ? 80 : 170, { back: 150 });
+      expect(prep.rep).toMatchObject({ feedback: "Wait for GO", count: 0 });
+      expect(prep.round?.completed).toBe(0);
+    }
+    const go = run.frame(170, { back: 175 });
+    expect(go.appState).toBe("TRACKING");
+    expect(go.elbowAngle).toBeCloseTo(170);
+    expect(go.backAngle).toBeCloseTo(175);
+    expect(go.round).toMatchObject({ phase: "live", elapsedMs: 0 });
+    expect(run.events).toHaveLength(0);
+    for (let i = 0; i < 6; i++) run.frame(80);
+    let top = run.frame(170, { delta: 100.75 });
+    for (let i = 0; i < 6 && !run.events.length; i++) top = run.frame();
+    expect(run.events).toHaveLength(1);
+    expect(run.events[0]).toMatchObject({
+      timestamp: top.timestamp, roundElapsedMs: run.timeMs - goAtMs, valid: true,
+    });
+    expect(go.round?.completed).toBe(0); // Previous snapshots stay unchanged.
+  });
+
+  it("keeps time running through an early descent and credits only the next full rep", async () => {
+    const { frame, engine, goAtMs, events } = await competition();
+    frame(80, { delta: 99 });
+    const down = frame(80, { delta: 1 });
+    expect(down.rep.feedback).toBe("Return to the starting position");
+    expect(down.round?.elapsedMs).toBe(0);
+    expect(frame(80, { delta: 450 }).round).toMatchObject({ phase: "awaitingTop", elapsedMs: 450 });
+    for (let i = 0; i < 6; i++) frame();
+    expect(frame().round).toMatchObject({ phase: "live", completed: 0, invalid: 0 });
+    expect(events).toHaveLength(0);
+    for (let i = 0; i < 6; i++) frame(80);
+    engine.startRound({ goAtMs }); // Redelivery cannot erase an active attempt.
+    expect(() => engine.startRound({ goAtMs: goAtMs + 1 })).toThrow("already");
+    for (let i = 0; i < 6; i++) frame();
+    expect(frame().round).toMatchObject({ completed: 1, valid: 1, invalid: 0 });
+    expect(events).toHaveLength(1);
+  });
+
+  it("ignores late and duplicate frames without rewinding the clock or calling the detector", async () => {
+    const { frame, engine, goAtMs, video, events } = await competition();
+    const live = frame(80, { delta: 110 });
+    detector.detectForVideo.mockClear();
+    for (const ts of [goAtMs - 1, goAtMs, goAtMs + 10]) {
+      expect(engine.processVideoFrame(video as HTMLVideoElement, ts)).toEqual(live);
+    }
+    expect(detector.detectForVideo).not.toHaveBeenCalled();
+    expect(frame(80).round).toMatchObject({ phase: "awaitingTop", elapsedMs: 110 });
+    expect(events).toHaveLength(0);
+  });
+
+  it.each([{ ankle: 0.49 }, { vertical: true }])("requires a reliable plank at GO with %o", async input => {
+    const { frame, events } = await competition();
+    expect(frame(170, input).round?.phase).toBe("awaitingTop");
+    expect(frame(170).round?.phase).toBe("live");
+    expect(events).toHaveLength(0);
+  });
+
+  it("keeps the round clock running during recalibration and requires a fresh top", async () => {
+    const { frame, events } = await competition();
+    frame(90);
+    const lost = frame(170, { delta: 1501, back: 175 });
+    expect(lost.appState).toBe("ALIGN");
+    expect(lost.round).toMatchObject({ phase: "awaitingTop", elapsedMs: 1501 });
+    for (let i = 0; i < 14; i++) frame(170, { back: 175 });
+    expect(frame(170, { back: 175 }).round).toMatchObject({ phase: "live", elapsedMs: 3001 });
+    expect(events).toHaveLength(0);
+  });
+
+  it("closes at the buzzer and clears both valid and invalid totals at the next calibrated GO", async () => {
+    const run = await competition();
+    const { frame, events, engine, hold, goAtMs } = run;
+    frame();
+    for (const angle of [90, 120]) {
+      for (let i = 0; i < 6; i++) frame(angle);
+      for (let i = 0; i < 6; i++) frame();
+    }
+    expect(events.map(e => e.valid)).toEqual([true, false]);
+    while (run.timeMs < goAtMs + match.durationMs - 1000) frame();
+    for (let i = 0; i < 6; i++) frame(80);
+    for (let i = 0; i < 3; i++) frame();
+    const buzzer = frame();
+    expect(buzzer.round).toEqual({
+      phase: "ended", elapsedMs: match.durationMs, completed: 2, valid: 1, invalid: 1,
+    });
+    expect(buzzer.rep.feedback).toBe("Round complete");
+    expect(events).toHaveLength(2);
+    engine.realign();
+    const next = { goAtMs: goAtMs + match.durationMs + 1700 };
+    expect(() => engine.startRound(next)).toThrow("calibration");
+    hold();
+    expect(() => engine.startRound({ goAtMs })).toThrow("calibration");
+    engine.startRound(next);
+    const newRound = frame();
+    expect(newRound.round).toEqual({ phase: "live", elapsedMs: 0, completed: 0, valid: 0, invalid: 0 });
+    expect(newRound.rep.count).toBe(0);
+  });
+
+  it("requires competition mode, a calibrated player and a finite GO time", async () => {
+    const solo = await session();
+    expect(() => solo.engine.startRound({ goAtMs: 1000 })).toThrow("competition");
+    expect(solo.frame().round).toBeUndefined();
+    const run = await session({ mode: "competition" });
+    expect(() => run.engine.startRound({ goAtMs: 1000 })).toThrow("calibration");
+    run.hold();
+    for (const goAtMs of [-1, Infinity, NaN]) {
+      expect(() => run.engine.startRound({ goAtMs })).toThrow(RangeError);
+    }
+    expect(() => run.frame(170, { delta: NaN })).toThrow(RangeError);
+  });
+});
+
 describe("tracking with synthetic poses", () => {
   it("uses bottom depth and the return frame's confidence and timestamp", async () => {
     const { frame, hold, events } = await session();
@@ -115,6 +265,7 @@ describe("tracking with synthetic poses", () => {
     });
     expect(events[0]?.backAngle).toBeCloseTo(180);
     expect(events[0]?.elbowAngle).toBeCloseTo(80);
+    expect(events[0]).not.toHaveProperty("roundElapsedMs");
   });
 
   it.each(cases.visibilityLoss)("D1 · $lossMs ms loss → $outcome", async row => {
@@ -150,8 +301,8 @@ describe("tracking with synthetic poses", () => {
   });
 
   it("D1 · clears both filters on loss while retaining the observed minimum", async () => {
-    const { frame, hold, events } = await session({ mode: "competition" });
-    hold();
+    const { frame, events } = await competition();
+    frame(170, { back: 175 });
     for (let i = 0; i < 5; i++) frame(80, { back: 166 });
     const bottom = frame(80, { back: 166 });
     frame(0);
@@ -177,8 +328,8 @@ describe("tracking with synthetic poses", () => {
 
   it.each([...cases.frameGaps, { ms: 700, resetFilters: true }])(
     "D2 · checks both filters before processing the first frame after $ms ms", async row => {
-      const { frame, hold, events } = await session({ mode: "competition" });
-      hold();
+      const { frame, events } = await competition();
+      frame(170, { back: 175 });
       for (let i = 0; i < 25; i++) frame(90, { back: 150 });
       const top = frame(170, { delta: row.ms });
       expect(top.elbowAngle).toBeCloseTo(row.resetFilters ? 170 : 122);

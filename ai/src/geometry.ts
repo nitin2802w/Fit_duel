@@ -16,13 +16,13 @@ import { rules } from "./rules.js";
  * Calculates the angle in degrees at vertex `b`, formed by the rays b→a and
  * b→c. Range: [0, 180].
  *
- * Matches the Python prototype's `calculate_angle()` exactly.
+ * Use one conversion factor to avoid rounding an intermediate radians × 180.
  */
 export function calculateAngle(a: Point2D, b: Point2D, c: Point2D): number {
   const radians =
     Math.atan2(c[1] - b[1], c[0] - b[0]) -
     Math.atan2(a[1] - b[1], a[0] - b[0]);
-  let angle = Math.abs((radians * 180) / Math.PI);
+  let angle = Math.abs(radians * (180 / Math.PI));
   if (angle > 180) angle = 360 - angle;
   return angle;
 }
