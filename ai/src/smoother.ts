@@ -7,15 +7,16 @@
  * Port of the Python prototype's `Smoother` class.
  */
 
+import { rules } from "./rules.js";
+
 export class Smoother {
   private alpha: number;
   private _value: number | null = null;
 
   /**
    * @param alpha Smoothing factor [0, 1]. Higher = more responsive, lower = smoother.
-   *              The Python prototype uses 0.4.
    */
-  constructor(alpha = 0.4) {
+  constructor(alpha = rules.geometry.angleEmaAlpha) {
     this.alpha = alpha;
   }
 

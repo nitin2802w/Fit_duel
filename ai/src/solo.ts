@@ -1,5 +1,6 @@
 import { goal, save, chime, duration, enableAudio } from "./training";
 import { FitDuelEngine, type FrameResult } from "./index";
+import { holdSeconds, rules } from "./rules";
 
 const get = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
@@ -14,6 +15,7 @@ const phase = get("#phase");
 const label = get("#label");
 const count = get("#count");
 const time = get("#time");
+get("#hold-seconds").textContent = String(holdSeconds);
 
 let generation = 0;
 let stream: MediaStream | undefined;
@@ -92,20 +94,23 @@ function render(result: FrameResult) {
   progress.value = result.calibrationProgress;
   align.hidden = aligning;
   phase.textContent = aligning ? "Calibrating" : "Tracking";
-  label.textContent = aligning ? "ALIGNMENT" : "LIVE FEEDBACK";
+  label.textContent = !aligning ? "LIVE FEEDBACK"
+    : started === undefined ? "ALIGNMENT" : "REALIGN TO RESUME";
   let message: string = result.rep.feedback;
   if (aligning) {
     message = !result.detected ? "Show your full body"
       : !result.isPlank ? "Get into a high plank"
-      : (result.elbowAngle ?? 0) < 150 ? "Straighten your arms"
-      : (result.backAngle ?? 0) < 155 ? "Line up shoulders, hips and feet"
+      : (result.elbowAngle ?? 0) < rules.calibration.minElbowDegInclusive ? "Straighten your arms"
+      : (result.backAngle ?? 0) < rules.calibration.minBackDegInclusive ? "Line up shoulders, hips and feet"
       : "Hold steady";
-    detail.textContent = "Stay side-on with your feet in view for 1.5 seconds.";
+    detail.textContent = `Stay side-on with your feet in view for ${holdSeconds} seconds.`;
   } else {
     started ??= performance.now();
     if (result.rep.stage === "down" && message === "Go!") message = "Push back up";
-    detail.textContent = !result.detected || !result.isPlank
-      ? "Return to a straight-arm plank to resume."
+    detail.textContent = message === "Lost tracking - hold position..."
+      ? "Keep your whole body in view."
+      : !result.isPlank || message === "Return to straight arms"
+      ? "Show a full plank with straight arms and level hips to resume."
       : "Lower your body, then fully extend your arms.";
   }
   if (cue.textContent !== message) cue.textContent = message;

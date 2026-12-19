@@ -8,6 +8,7 @@
  */
 
 import type { RepFeedback, RepStage, RepState } from "./types.js";
+import { rules } from "./rules.js";
 
 export interface CounterOptions {
   downThresh: number;
@@ -45,6 +46,10 @@ export class PushupCounter {
     return this._feedback;
   }
 
+  get needsTop(): boolean {
+    return !this.armed;
+  }
+
   get state(): RepState {
     return { count: this._count, stage: this._stage, feedback: this._feedback };
   }
@@ -69,14 +74,14 @@ export class PushupCounter {
     if (!this.armed) {
       if (elbowAngle > this.upThresh && backAngle >= this.backStraightMin) {
         this.armed = true;
-        this._feedback = "Go!";
+        this._feedback = "Tracking restored";
       }
       return this.state;
     }
 
     // Ignore small fluctuations at lockout. A partial dip can still be an attempt.
     if (!this.attempting) {
-      if (elbowAngle >= this.upThresh - 10) return this.state;
+      if (elbowAngle >= this.upThresh - rules.attempt.startBelowUpByDeg) return this.state;
       this.attempting = true;
       this._feedback = "Go!";
     }
@@ -88,7 +93,7 @@ export class PushupCounter {
       const deep = this._stage === "down";
       const valid = deep && !this.backBrokeForm;
       this.completed = { valid, bottom: this.minElbowInRep };
-      if (valid) this._count++;
+      if (valid) this._count += rules.attempt.pointsPerValidRep;
       this._feedback = valid ? "Good rep!" : !deep
         ? "Go lower - not full range of motion"
         : "Keep your back/hips in a straight line";

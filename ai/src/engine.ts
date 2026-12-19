@@ -17,13 +17,10 @@
  *   engine.destroy();
  */
 
-import {
-  PoseLandmarker,
-  FilesetResolver,
-  type PoseLandmarkerResult,
-} from "@mediapipe/tasks-vision";
+import { PoseLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 
-import { analyzePose } from "./poseAnalyzer.js";
+import { analyzePose, validFrameDimensions } from "./poseAnalyzer.js";
+import { measurementSettings, rules, type MeasurementOptions } from "./rules.js";
 import { calculateAngle, isPlankOrientation } from "./geometry.js";
 import { Smoother } from "./smoother.js";
 import { Calibrator } from "./calibrator.js";
@@ -38,20 +35,11 @@ import type {
 } from "./types.js";
 
 // ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/** Landmark confidence below which we don't trust the reading. */
-const VISIBILITY_THRESHOLD = 0.5;
-
-/** How long (ms) to tolerate tracking loss before returning to ALIGN. */
-const LOST_LIMIT_MS = 1500;
-
-// ---------------------------------------------------------------------------
 // Engine options
 // ---------------------------------------------------------------------------
 
-export interface FitDuelEngineOptions {
+/** Defaults to solo. Competition always uses the approved measurement settings. */
+export type FitDuelEngineOptions = MeasurementOptions & {
   /**
    * URL or path to the MediaPipe Pose Landmarker WASM bundle.
    * Defaults to local assets.
@@ -69,13 +57,7 @@ export interface FitDuelEngineOptions {
 
   /** Called every time a rep attempt completes (valid or not). */
   onRepEvent?: (event: RepEvent) => void;
-
-  /** EMA alpha for angle smoothing. Default: 0.4. */
-  smootherAlpha?: number;
-
-  /** Seconds to hold the calibration pose. Default: 1.5. */
-  calibrationHoldSeconds?: number;
-}
+};
 
 // ---------------------------------------------------------------------------
 // Engine
@@ -100,13 +82,14 @@ export class FitDuelEngine {
   private constructor(
     landmarker: PoseLandmarker,
     options: FitDuelEngineOptions,
+    settings: ReturnType<typeof measurementSettings>,
   ) {
     this.landmarker = landmarker;
     this.onFrame = options.onFrame;
     this.onRepEvent = options.onRepEvent;
-    this.elbowSmoother = new Smoother(options.smootherAlpha ?? 0.4);
-    this.backSmoother = new Smoother(options.smootherAlpha ?? 0.4);
-    this.calibrator = new Calibrator(options.calibrationHoldSeconds ?? 1.5);
+    this.elbowSmoother = new Smoother(settings.alpha);
+    this.backSmoother = new Smoother(settings.alpha);
+    this.calibrator = new Calibrator(settings.seconds);
   }
 
   // ---------------------------------------------------------------------------
@@ -114,6 +97,7 @@ export class FitDuelEngine {
   // ---------------------------------------------------------------------------
 
   static async create(options: FitDuelEngineOptions = {}): Promise<FitDuelEngine> {
+    const settings = measurementSettings(options);
     const wasmLoaderUrl =
       options.wasmLoaderUrl ??
       "/vision/wasm";
@@ -129,11 +113,11 @@ export class FitDuelEngine {
       const landmarker = await PoseLandmarker.createFromOptions(assets.fileset, {
         baseOptions: { modelAssetBuffer: assets.modelAssetBuffer, delegate: "CPU" },
         runningMode: "VIDEO",
-        numPoses: 1,
-        minPoseDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5,
+        numPoses: rules.maxPoses,
+        minPoseDetectionConfidence: rules.minPoseDetectionConfidence,
+        minTrackingConfidence: rules.minTrackingConfidence,
       });
-      return new FitDuelEngine(landmarker, options);
+      return new FitDuelEngine(landmarker, options, settings);
     } finally {
       assets.release();
     }
@@ -150,11 +134,6 @@ export class FitDuelEngine {
    * @param timestampMs  Monotonically increasing timestamp in ms (e.g. from rAF).
    */
   processVideoFrame(video: HTMLVideoElement, timestampMs: number): FrameResult {
-    const result: PoseLandmarkerResult = this.landmarker.detectForVideo(
-      video,
-      timestampMs,
-    );
-
     const width = video.videoWidth;
     const height = video.videoHeight;
     const nowMs = timestampMs;
@@ -162,39 +141,46 @@ export class FitDuelEngine {
     const sessionTs = nowMs - this.sessionStartMs;
     const gap = nowMs - (this.previousMs ?? nowMs);
     this.previousMs = nowMs;
-    if (gap > LOST_LIMIT_MS || (this.lostSince !== null && nowMs - this.lostSince > LOST_LIMIT_MS)) {
+
+    // Resolve both clocks before the returning sample can change a filter or finish a rep.
+    const loss = this.lostSince === null ? 0 : nowMs - this.lostSince;
+    const { tracking } = rules;
+    if (gap > tracking.recalibrateGapMsExclusive || loss > tracking.recalibrateVisibilityLossMsExclusive) {
       this._enterAlign();
-    } else if (gap > 500) {
-      if (this.appState === "ALIGN") this._enterAlign();
+    } else if (gap > tracking.interruptGapMsExclusive) {
+      this.resetFilters();
+      if (this.appState === "ALIGN") this.calibrator.reset();
       else this.counter?.interrupt();
+    } else if (loss > tracking.visibilityLoss.graceMsInclusive) {
+      this.counter?.interrupt();
     }
 
-    const pose = analyzePose(result, width, height);
-
-    const confidence = pose?.confidence ?? 0;
-    const detected = pose !== null && confidence >= VISIBILITY_THRESHOLD;
-    const haveGoodReading = detected;
+    const pose = validFrameDimensions(width, height)
+      ? analyzePose(this.landmarker.detectForVideo(video, nowMs), width, height)
+      : null;
+    const confidence = pose?.confidence ?? rules.visibility.missingValue;
+    const detected = pose !== null && confidence >= rules.visibility.minInclusive;
 
     let elbowAngle: number | null = null;
     let backAngle: number | null = null;
     let isPlank = false;
 
-    if (haveGoodReading && pose) {
+    if (detected && pose) {
+      this.lostSince = null;
       const rawElbow = calculateAngle(pose.shoulder, pose.elbow, pose.wrist);
       const rawBack = calculateAngle(pose.shoulder, pose.hip, pose.ankle);
       elbowAngle = this.elbowSmoother.update(rawElbow);
       backAngle = this.backSmoother.update(rawBack);
       isPlank = isPlankOrientation(pose.shoulder, pose.hip, pose.ankle).isPlank;
-    }
-
-    if (!haveGoodReading || !isPlank) {
-      this.elbowSmoother.reset();
-      this.backSmoother.reset();
+      if (!isPlank) {
+        this.resetFilters();
+        this.counter?.interrupt();
+      }
+    } else {
+      // Clear angle history immediately, but retain observed depth and form during grace.
+      this.resetFilters();
       if (this.appState === "ALIGN") this.calibrator.reset();
-      else this.counter?.interrupt();
-    }
-    if (this.appState === "TRACKING") {
-      this.lostSince = haveGoodReading ? null : this.lostSince ?? nowMs;
+      else this.lostSince ??= nowMs;
     }
 
     // --- State behaviour ---
@@ -206,7 +192,8 @@ export class FitDuelEngine {
     };
 
     if (this.appState === "ALIGN") {
-      if (haveGoodReading && elbowAngle !== null && backAngle !== null) {
+      if (this.counter) repState.feedback = "Realign to resume";
+      if (elbowAngle !== null && backAngle !== null) {
         const status = this.calibrator.update(
           elbowAngle,
           backAngle,
@@ -225,7 +212,7 @@ export class FitDuelEngine {
       }
     } else {
       // TRACKING
-      if (haveGoodReading && isPlank && elbowAngle !== null && backAngle !== null && this.counter) {
+      if (isPlank && elbowAngle !== null && backAngle !== null && this.counter) {
         repState = this.counter.update(elbowAngle, backAngle);
         const attempt = this.counter.completed;
         if (attempt) {
@@ -241,9 +228,9 @@ export class FitDuelEngine {
         }
       } else if (this.counter) {
         // Paused — return current state with appropriate feedback
-        const pauseFeedback: RepFeedback = !haveGoodReading
-          ? "Lost tracking - hold position..."
-          : "Not in plank position - counting paused";
+        const pauseFeedback: RepFeedback = detected
+          ? "Not in plank position - counting paused"
+          : this.counter.needsTop ? "Return to straight arms" : "Lost tracking - hold position...";
         repState = {
           count: this.counter.count,
           stage: this.counter.stage,
@@ -289,7 +276,12 @@ export class FitDuelEngine {
   private _enterAlign(): void {
     this.appState = "ALIGN";
     this.lostSince = null;
+    this.counter?.interrupt();
     this.calibrator.reset();
+    this.resetFilters();
+  }
+
+  private resetFilters(): void {
     this.elbowSmoother.reset();
     this.backSmoother.reset();
   }

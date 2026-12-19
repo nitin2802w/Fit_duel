@@ -6,6 +6,7 @@
  */
 
 import type { Point2D, PlankResult } from "./types.js";
+import { rules } from "./rules.js";
 
 // ---------------------------------------------------------------------------
 // Joint angle
@@ -37,11 +38,11 @@ export function calculateAngle(a: Point2D, b: Point2D, c: Point2D): number {
 export function tiltFromHorizontal(p1: Point2D, p2: Point2D): number {
   const dx = p2[0] - p1[0];
   const dy = p2[1] - p1[1];
-  return (Math.atan2(Math.abs(dy), Math.abs(dx) + 1e-6) * 180) / Math.PI;
+  return (Math.atan2(Math.abs(dy), Math.abs(dx)) * 180) / Math.PI;
 }
 
 /** Maximum degrees from horizontal the torso/legs may be and still count as plank. */
-export const MAX_BODY_TILT_DEG = 40;
+export const MAX_BODY_TILT_DEG = rules.geometry.maxRawTiltDegInclusive;
 
 /**
  * Checks whether the shoulder→hip→ankle line is lying horizontally (plank),
@@ -67,8 +68,8 @@ export function isPlankOrientation(
 // Threshold derivation (personalised from calibration samples)
 // ---------------------------------------------------------------------------
 
-function clamp(val: number, min: number, max: number): number {
-  return Math.min(Math.max(val, min), max);
+function threshold(mean: number, rule: typeof rules.calibration.down): number {
+  return Math.min(Math.max(mean - rule.subtractDeg, rule.minDeg), rule.maxDeg);
 }
 
 export interface DerivedThresholds {
@@ -86,9 +87,9 @@ export function deriveThresholds(
   calibratedElbow: number,
   calibratedBack: number,
 ): DerivedThresholds {
-  const downThresh = clamp(calibratedElbow - 65, 70, 110);
-  let upThresh = clamp(calibratedElbow - 15, 140, 175);
-  upThresh = Math.max(upThresh, downThresh + 20); // ensure hysteresis gap
-  const backStraightMin = clamp(calibratedBack - 12, 140, 170);
+  const { down, up, back, minUpDownGapDeg } = rules.calibration;
+  const downThresh = threshold(calibratedElbow, down);
+  const upThresh = Math.max(threshold(calibratedElbow, up), downThresh + minUpDownGapDeg);
+  const backStraightMin = threshold(calibratedBack, back);
   return { downThresh, upThresh, backStraightMin };
 }

@@ -55,6 +55,8 @@ export type RepStage = "up" | "down";
 
 export type RepFeedback =
   | "Return to straight arms"
+  | "Tracking restored"
+  | "Realign to resume"
   | "Go!"
   | "Good rep!"
   | "Go lower - not full range of motion"

@@ -7,7 +7,6 @@ import { Calibrator } from "../src/calibrator";
 import { PushupCounter } from "../src/counter";
 import { deriveThresholds, isPlankOrientation, MAX_BODY_TILT_DEG } from "../src/geometry";
 import { analyzePose } from "../src/poseAnalyzer";
-import { Smoother } from "../src/smoother";
 
 const { browser, match, server } = rules;
 const thresholds = deriveThresholds(170, 175);
@@ -48,6 +47,19 @@ describe("v1.0 · client defaults", () => {
     });
     points[index]!.visibility = 0.5;
     expect(analyzePose(pose, 640, 480)?.side).toBe(browser.visibility.tieSide);
+  });
+
+  it("rejects unusable frame dimensions and falls back when one side has malformed joints", () => {
+    const points = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.25, z: 0, visibility: 1 }));
+    const pose: PoseLandmarkerResult = { landmarks: [points], worldLandmarks: [], close() {} };
+    expect(analyzePose(pose, 0, 480)).toBeNull();
+    expect(analyzePose(pose, 640, NaN)).toBeNull();
+    points[27]!.x = NaN;
+    expect(analyzePose(pose, 640, 480)?.side).toBe("right");
+    points[28]!.visibility = Infinity;
+    expect(analyzePose(pose, 640, 480)).toBeNull();
+    points.length = 27;
+    expect(analyzePose(pose, 640, 480)).toBeNull();
   });
 
   it("checks both segments at and just above the tilt threshold", () => {
@@ -120,26 +132,8 @@ describe("v1.0 · actual counter on smoothed input", () => {
   });
 });
 
-// FD-02 will connect these policy inputs to the engine. These cases drive
-// the counter and filters directly, without claiming the solo UI applies v1.
-describe("v1.0 · recovery, cues and round-start contracts", () => {
-  it.each(cases.visibilityLoss)("D1 · $lossMs ms loss → $outcome", row => {
-    const c = new PushupCounter(thresholds);
-    c.update(row.before, row.back);
-    if (row.lossMs > browser.tracking.visibilityLoss.graceMsInclusive) c.interrupt();
-    c.update(row.after, 170);
-    c.update(160, 170);
-    const result = !c.completed ? "cancel" : c.completed.valid ? "ok"
-      : c.completed.bottom < thresholds.downThresh ? "back_form" : "shallow";
-    expect(result).toBe(row.outcome);
-  });
-
-  it.each(cases.frameGaps)("D2 · filter history after $ms ms", ({ ms, resetFilters }) => {
-    const filter = new Smoother();
-    filter.update(90);
-    if (ms > browser.tracking.interruptGapMsExclusive) filter.reset();
-    expect(filter.update(170)).toBeCloseTo(resetFilters ? 170 : 122);
-  });
+// D1 and D2 run through the engine in engine.test.ts.
+describe("v1.0 · cues and round-start contracts", () => {
 
   it("D3 · keeps both reasons and shows alignment first", () => {
     const failures = cases.attempts.filter(row => row.reasons.length);

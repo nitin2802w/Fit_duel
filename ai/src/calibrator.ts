@@ -9,16 +9,8 @@
  */
 
 import { deriveThresholds } from "./geometry.js";
+import { holdSeconds as defaultHoldSeconds, rules } from "./rules.js";
 import type { CalibrationStatus } from "./types.js";
-
-/** Minimum elbow angle to be considered "arms extended". */
-const MIN_UP_ANGLE = 150;
-
-/** Minimum back angle to be considered "back straight". */
-const MIN_BACK_STRAIGHT = 155;
-
-/** Minimum landmark visibility to trust a reading. */
-const VISIBILITY_THRESHOLD = 0.5;
 
 export class Calibrator {
   private holdSeconds: number;
@@ -26,7 +18,7 @@ export class Calibrator {
   private elbowSamples: number[] = [];
   private backSamples: number[] = [];
 
-  constructor(holdSeconds = 1.5) {
+  constructor(holdSeconds = defaultHoldSeconds) {
     this.holdSeconds = holdSeconds;
   }
 
@@ -53,9 +45,9 @@ export class Calibrator {
     nowMs = Date.now(),
   ): CalibrationStatus {
     const aligned =
-      confidence >= VISIBILITY_THRESHOLD &&
-      elbowAngle >= MIN_UP_ANGLE &&
-      backAngle >= MIN_BACK_STRAIGHT &&
+      confidence >= rules.visibility.minInclusive &&
+      elbowAngle >= rules.calibration.minElbowDegInclusive &&
+      backAngle >= rules.calibration.minBackDegInclusive &&
       isPlank;
 
     if (!aligned) {
