@@ -13,7 +13,12 @@ venv/
 .venv/
 env/
 .env
+.env.*
+!.env.example
 *.env.local
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
 
 # ─── Node / TypeScript ────────────────────────────────────
 node_modules/

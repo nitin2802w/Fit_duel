@@ -1,0 +1,49 @@
+name: FitDuel checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fitduel-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-platform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scan checkout for secrets
+        run: |
+          docker run --rm --network none -v "$PWD:/src:ro" \
+            zricethezav/gitleaks:v8.24.2@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 \
+            dir --redact --no-banner /src
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install locked browser tools and prepare the verified local model
+        run: |
+          npm --prefix ai ci --no-audit --no-fund
+          npm --prefix ai run model:fetch
+          npm --prefix ai run assets:prepare
+          npm --prefix infrastructure ci --ignore-scripts --no-audit --no-fund
+      - name: Check the browser engine and replay
+        run: docker build --target client-checks -f backend/Dockerfile .
+      - name: Lint, type-check and test backend
+        run: docker build --target checks -f backend/Dockerfile .
+      - name: Verify environment and disposable reset guards
+        run: python -m unittest discover -s infrastructure -p 'test_*.py'
+      - name: Check isolated boot, browser flows, seed, failure recovery and teardown
+        env:
+          FITDUEL_CHECK_BROWSER: "1"
+        run: python infrastructure/stack.py verify

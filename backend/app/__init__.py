@@ -1,0 +1,1 @@
+"""FitDuel local platform."""
