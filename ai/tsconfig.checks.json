@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "resolveJsonModule": true
+  },
+  "include": ["src", "tests", "replay"],
+  "exclude": ["node_modules", "dist"]
+}

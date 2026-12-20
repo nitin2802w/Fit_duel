@@ -28,8 +28,12 @@
   <div class="layout">
     <section class="arena">
       <div class="preview">
-        <div id="intro"><img src="/summit.png" alt="Athlete demonstrating a high plank from the side at sunset"></div>
+        <div id="intro">
+          <img id="side-guide" src="/summit.png" alt="Athlete demonstrating a high plank from the side at sunset">
+          <img id="front-guide" hidden src="/src/front-guide.svg" alt="Front view of a high plank. Keep both shoulders, elbows and hands inside the frame.">
+        </div>
         <video muted playsinline autoplay hidden></video>
+        <canvas id="pose-overlay" hidden aria-hidden="true"></canvas>
         <div class="indicator"><span id="offline"><i data-icon="camera"></i>Camera off</span><span id="live" hidden>Camera on</span></div>
         <button id="mirror" hidden title="Mirror video" aria-label="Mirror video" aria-pressed="true"><i data-icon="mirror"></i></button>
         <div id="score" hidden><strong id="count">0</strong> reps <time id="time">00:00</time></div>
@@ -47,6 +51,10 @@
       </div>
       <div id="history" hidden></div>
       <div id="setup">
+        <div id="views" role="group" aria-label="Camera view">
+          <button data-view="side" aria-pressed="true"><i data-icon="side"></i>Side view</button>
+          <button data-view="front" aria-pressed="false"><i data-icon="front"></i>Front view</button>
+        </div>
         <h2>Training mode</h2>
         <div id="modes">
           <button data-mode="free" aria-pressed="true"><i data-icon="infinity"></i><span>Free play<small>Train at your own pace</small></span></button>
@@ -60,10 +68,10 @@
         <div id="result" hidden></div>
         <small id="label"></small><h2 id="cue" aria-live="polite"></h2><p id="detail"></p>
         <dl id="form-summary" hidden>
-          <dt>Form accuracy</dt><dd id="form-accuracy"></dd>
+          <dt id="accuracy-label">Form accuracy</dt><dd id="form-accuracy"></dd>
           <dt>Shallow reps</dt><dd id="form-shallow"></dd>
-          <dt>Back alignment faults</dt><dd id="form-back"></dd>
-          <dt>Reps with both faults</dt><dd id="form-both"></dd>
+          <dt id="back-label">Back alignment faults</dt><dd id="form-back"></dd>
+          <dt id="both-label">Reps with both faults</dt><dd id="form-both"></dd>
         </dl>
         <progress max="1" value="0" hidden aria-label="Calibration"></progress>
       </div>
@@ -81,7 +89,7 @@
   <button id="close" aria-label="Close"><i data-icon="close"></i></button>
   <section id="guide" hidden>
     <h2>Push-up form guide</h2>
-    <ol><li><strong>Set up a side view</strong><p>Place your camera far enough away to see your hands, shoulders, hips and feet.</p></li>
+    <ol><li><strong id="guide-title">Set up a side view</strong><p id="guide-text">Place your camera far enough away to see your hands, shoulders, hips and feet.</p></li>
     <li><strong>Hold a high plank</strong><p>Keep your arms straight and your body in line for <span id="hold-seconds"></span> seconds. The timer starts after calibration.</p></li>
     <li><strong>Lower and return</strong><p>Bend your elbows to lower your chest, then straighten your arms. Keep your hips level. If tracking pauses, return to the starting pose.</p></li></ol>
   </section>

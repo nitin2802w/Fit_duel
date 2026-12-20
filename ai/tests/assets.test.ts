@@ -103,10 +103,10 @@ describe("asset preparation", () => {
     expect(run().status).toBe(0);
     expect(run("--verify").status).toBe(0);
     expect(manifest()).toBe(first);
-    write("ai/src/competitionAdapter.ts", "// changed");
-    expect(run("--verify").status).toBe(1);
-    expect(run().status).toBe(0);
-    write("ai/src/engine.ts", "// changed");
-    expect(run("--verify").status).toBe(1);
-  });
+    for (const name of ["competitionAdapter", "engine", "session", "front", "cameraInput"]) {
+      write(`ai/src/${name}.ts`, "// changed");
+      expect(run("--verify").status).toBe(1);
+      expect(run().status).toBe(0);
+    }
+  }, 15_000);
 });

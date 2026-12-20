@@ -71,7 +71,7 @@ export function createCompetitionAdapter({
     // Only competition events carry a capture time relative to synchronized GO.
     if (roundElapsedMs === undefined || !Number.isFinite(roundElapsedMs) ||
         roundElapsedMs < 0 || roundElapsedMs >= roundDurationMs) return null;
-    if (typeof valid !== "boolean" || !inRange(confidence, 1) ||
+    if (backAngle === null || typeof valid !== "boolean" || !inRange(confidence, 1) ||
         !inRange(elbowAngle, 180) || !inRange(backAngle, 180)) return null;
 
     if (sequence === Number.MAX_SAFE_INTEGER) throw new RangeError("Sequence exhausted.");

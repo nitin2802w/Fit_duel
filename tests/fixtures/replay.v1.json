@@ -1,0 +1,190 @@
+{
+  "width": 500,
+  "height": 500,
+  "poses": {
+    "frontTop": [[11,0.65,0.3,1],[12,0.35,0.3,1],[13,0.665,0.55,1],[14,0.335,0.55,1],[15,0.68,0.8,1],[16,0.32,0.8,1]],
+    "frontDeep": [[11,0.66,0.56,1],[12,0.34,0.56,1],[13,0.76,0.6,1],[14,0.24,0.6,1],[15,0.68,0.8,1],[16,0.32,0.8,1]],
+    "frontShallow": [[11,0.65,0.42,1],[12,0.35,0.42,1],[13,0.73,0.58,1],[14,0.27,0.58,1],[15,0.68,0.8,1],[16,0.32,0.8,1]],
+    "top": [[11,0.15,0.35,1],[13,0.15,0.55,1],[15,0.15,0.75,1],[23,0.5,0.35,1],[27,0.85,0.35,1]],
+    "deep": [[11,0.15,0.35,1],[13,0.15,0.55,1],[15,0.35,0.55,1],[23,0.5,0.35,1],[27,0.85,0.35,1]],
+    "shallow": [[11,0.15,0.35,1],[13,0.15,0.55,1],[15,0.3232050807568877,0.65,1],[23,0.5,0.35,1],[27,0.85,0.35,1]],
+    "hips": [[11,0.15,0.35,1],[13,0.15,0.55,1],[15,0.35,0.55,1],[23,0.5,0.35,1],[27,0.8031088913245535,0.525,1]],
+    "both": [[11,0.15,0.35,1],[13,0.15,0.55,1],[15,0.3232050807568877,0.65,1],[23,0.5,0.35,1],[27,0.8031088913245535,0.525,1]],
+    "rightTop": [[12,0.85,0.35,1],[14,0.85,0.55,1],[16,0.85,0.75,1],[24,0.5,0.35,1],[28,0.15,0.35,1]],
+    "rightDeep": [[12,0.85,0.35,1],[14,0.85,0.55,1],[16,0.65,0.55,1],[24,0.5,0.35,1],[28,0.15,0.35,1]],
+    "standing": [[11,0.3,0.15,1],[13,0.3,0.35,1],[15,0.3,0.55,1],[23,0.3,0.5,1],[27,0.3,0.85,1]],
+    "missing": []
+  },
+  "cases": [
+    {
+      "name": "valid left",
+      "frames": [[0,"top",16,100],[1600,"deep",6,100],[2200,"top",6,100]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 1,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2500,"Good rep!"]],
+        "events": [{"repCompleted":true,"valid":true,"invalidReasons":[],"confidence":1,"elbowAngle":94.199,"backAngle":180,"timestamp":2500}],
+        "messages": [],
+        "summary": {"completed":1,"valid":1,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":1}
+      }
+    },
+    {
+      "name": "front solo with hidden lower body",
+      "cameraView": "front",
+      "frames": [[0,"frontTop",16,100],[1600,"frontDeep",4,100],[2000,"frontTop",4,100]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 1,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2100,"Good rep!"]],
+        "events": [{"repCompleted":true,"valid":true,"invalidReasons":[],"confidence":1,"elbowAngle":101.664,"backAngle":null,"timestamp":2100}],
+        "messages": [],
+        "summary": {"completed":1,"valid":1,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":1}
+      }
+    },
+    {
+      "name": "valid right",
+      "frames": [[0,"rightTop",16,100],[1600,"rightDeep",6,100],[2200,"rightTop",6,100]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 1,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2500,"Good rep!"]],
+        "events": [{"repCompleted":true,"valid":true,"invalidReasons":[],"confidence":1,"elbowAngle":94.199,"backAngle":180,"timestamp":2500}],
+        "messages": [],
+        "summary": {"completed":1,"valid":1,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":1}
+      }
+    },
+    {
+      "name": "shallow",
+      "frames": [[0,"top",16,100],[1600,"shallow",6,100],[2200,"top",6,100]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 0,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2400,"Go lower"]],
+        "events": [{"repCompleted":true,"valid":false,"invalidReasons":["shallow"],"confidence":1,"elbowAngle":122.7994,"backAngle":180,"timestamp":2400}],
+        "messages": [],
+        "summary": {"completed":1,"valid":0,"invalid":1,"shallow":1,"back_form":0,"both":0,"formAccuracy":0}
+      }
+    },
+    {
+      "name": "back failure",
+      "frames": [[0,"top",16,100],[1600,"hips",6,100],[2200,"top",6,100]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 0,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2500,"Keep your back and hips straight"]],
+        "events": [{"repCompleted":true,"valid":false,"invalidReasons":["back_form"],"confidence":1,"elbowAngle":94.199,"backAngle":176.2934,"timestamp":2500}],
+        "messages": [],
+        "summary": {"completed":1,"valid":0,"invalid":1,"shallow":0,"back_form":1,"both":0,"formAccuracy":0}
+      }
+    },
+    {
+      "name": "both faults",
+      "frames": [[0,"top",16,100],[1600,"both",6,100],[2200,"top",6,100]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 0,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2400,"Keep your back and hips straight"]],
+        "events": [{"repCompleted":true,"valid":false,"invalidReasons":["back_form","shallow"],"confidence":1,"elbowAngle":122.7994,"backAngle":173.8223,"timestamp":2400}],
+        "messages": [],
+        "summary": {"completed":1,"valid":0,"invalid":1,"shallow":1,"back_form":1,"both":1,"formAccuracy":0}
+      }
+    },
+    {
+      "name": "loss 150 ms",
+      "frames": [[0,"top",16,100],[1600,"deep",6,100],[2200,"missing"],[2350,"top"]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 1,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2200,"Lost tracking - hold position..."],[2350,"Good rep!"]],
+        "events": [{"repCompleted":true,"valid":true,"invalidReasons":[],"confidence":1,"elbowAngle":94.199,"backAngle":180,"timestamp":2350}],
+        "messages": [],
+        "summary": {"completed":1,"valid":1,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":1}
+      }
+    },
+    {
+      "name": "loss 151 ms",
+      "frames": [[0,"top",16,100],[1600,"deep",6,100],[2200,"missing"],[2351,"top"]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 0,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2200,"Lost tracking - hold position..."],[2351,"Tracking restored"]],
+        "events": [],
+        "messages": [],
+        "summary": {"completed":0,"valid":0,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":null}
+      }
+    },
+    {
+      "name": "frame gap 501 ms",
+      "frames": [[0,"top",16,100],[1600,"deep",6,100],[2601,"top"]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 0,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2601,"Tracking restored"]],
+        "events": [],
+        "messages": [],
+        "summary": {"completed":0,"valid":0,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":null}
+      }
+    },
+    {
+      "name": "plank interruption",
+      "frames": [[0,"top",16,100],[1600,"deep",6,100],[2200,"standing"],[2300,"top"]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 0,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2200,"Not in plank position - counting paused"],[2300,"Tracking restored"]],
+        "events": [],
+        "messages": [],
+        "summary": {"completed":0,"valid":0,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":null}
+      }
+    },
+    {
+      "name": "standing",
+      "frames": [[0,"standing",48,100]],
+      "expected": {
+        "phase": "ALIGN",
+        "count": 0,
+        "cues": [[0,"ALIGN"]],
+        "events": [],
+        "messages": [],
+        "summary": {"completed":0,"valid":0,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":null}
+      }
+    },
+    {
+      "name": "idle plank",
+      "frames": [[0,"top",48,100]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 0,
+        "cues": [[0,"ALIGN"],[1500,"Go!"]],
+        "events": [],
+        "messages": [],
+        "summary": {"completed":0,"valid":0,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":null}
+      }
+    },
+    {
+      "name": "repeated reps",
+      "frames": [[0,"top",16,100],[1600,"deep",6,100],[2200,"top",6,100],[2800,"deep",6,100],[3400,"top",10,100]],
+      "expected": {
+        "phase": "TRACKING",
+        "count": 2,
+        "cues": [[0,"ALIGN"],[1500,"Go!"],[2500,"Good rep!"],[2800,"Go!"],[3700,"Good rep!"]],
+        "events": [{"repCompleted":true,"valid":true,"invalidReasons":[],"confidence":1,"elbowAngle":94.199,"backAngle":180,"timestamp":2500},{"repCompleted":true,"valid":true,"invalidReasons":[],"confidence":1,"elbowAngle":94.0123,"backAngle":180,"timestamp":3700}],
+        "messages": [],
+        "summary": {"completed":2,"valid":2,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":1}
+      }
+    },
+    {
+      "name": "early descent across GO",
+      "goAtMs": 2000,
+      "frames": [[0,"top",16,100],[1600,"deep",6,100],[2200,"top",6,100],[2800,"deep",6,100],[3400,"top",10,100]],
+      "expected": {
+        "phase": "live",
+        "count": 1,
+        "cues": [[0,"ALIGN"],[1500,"Wait for GO"],[2000,"Return to the starting position"],[2500,"Go!"],[3700,"Good rep!"]],
+        "events": [{"repCompleted":true,"valid":true,"invalidReasons":[],"confidence":1,"elbowAngle":94.0031,"backAngle":180,"timestamp":3700,"roundElapsedMs":1700}],
+        "messages": [{"v":1,"type":"rep","matchId":"00000000-0000-4000-8000-000000000000","epoch":1,"eventId":"00000000-0000-4000-8000-000000000001","seq":1,"elapsedMs":1700,"valid":true,"confidenceBp":10000,"bottomCd":9400,"backCd":18000}],
+        "summary": {"completed":1,"valid":1,"invalid":0,"shallow":0,"back_form":0,"both":0,"formAccuracy":1}
+      }
+    }
+  ]
+}

@@ -68,6 +68,11 @@ export interface FormSummary {
 }
 
 export type RepFeedback =
+  | "Show both arms and hands"
+  | "Face the camera in a high plank"
+  | "Keep your hands in place"
+  | "Straighten both arms"
+  | "Hold steady"
   | "Wait for GO"
   | "Return to the starting position"
   | "Round complete"
@@ -115,16 +120,16 @@ export interface FrameResult {
   /** Whether a pose was detected with sufficient confidence. */
   detected: boolean;
 
-  /** Landmark visibility score for the chosen side (0–1). */
+  /** Minimum visibility across the joints required by the selected view. */
   confidence: number;
 
-  /** Body is in horizontal plank orientation. */
+  /** The selected view's positioning check passed. Front view checks the upper body only. */
   isPlank: boolean;
 
   /** Smoothed elbow angle in degrees (null if not detected). */
   elbowAngle: number | null;
 
-  /** Smoothed back (shoulder-hip-ankle) angle in degrees (null if not detected). */
+  /** Smoothed back angle in degrees. Null when missing or training front-on. */
   backAngle: number | null;
 
   /** Current app phase. */
@@ -148,7 +153,8 @@ export interface RepEvent {
   invalidReasons: readonly InvalidReason[];
   confidence: number;
   elbowAngle: number;
-  backAngle: number;
+  /** Solo front view cannot measure back alignment. */
+  backAngle: number | null;
   /** Milliseconds since the first processed frame, including calibration. */
   timestamp: number;
   /** Competition only. Unrounded return-frame capture time relative to GO. */

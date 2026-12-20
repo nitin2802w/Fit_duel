@@ -9,23 +9,23 @@
  */
 
 import { deriveThresholds } from "./geometry.js";
-import { holdSeconds as defaultHoldSeconds, rules } from "./rules.js";
+import { holdSeconds as defaultHoldSeconds, rules, soloAlignment } from "./rules.js";
 import type { CalibrationStatus } from "./types.js";
 
 export class Calibrator {
   private holdSeconds: number;
   private holdStart: number | null = null;
-  private elbowSamples: number[] = [];
-  private backSamples: number[] = [];
+  private samples = 0;
+  private elbowTotal = 0;
+  private backTotal = 0;
 
-  constructor(holdSeconds = defaultHoldSeconds) {
+  constructor(holdSeconds = defaultHoldSeconds, private readonly solo = false) {
     this.holdSeconds = holdSeconds;
   }
 
   reset(): void {
     this.holdStart = null;
-    this.elbowSamples = [];
-    this.backSamples = [];
+    this.samples = this.elbowTotal = this.backTotal = 0;
   }
 
   /**
@@ -44,10 +44,15 @@ export class Calibrator {
     isPlank: boolean,
     nowMs = Date.now(),
   ): CalibrationStatus {
+    const limits = this.solo ? soloAlignment : rules.calibration;
+    // Solo lockout measurements can jitter around the start threshold. Keep a
+    // hold through small variations only while all joints and the plank remain
+    // visible. Require a strong start and return and check the hold average.
+    const holding = this.solo && this.holdStart !== null;
     const aligned =
       confidence >= rules.visibility.minInclusive &&
-      elbowAngle >= rules.calibration.minElbowDegInclusive &&
-      backAngle >= rules.calibration.minBackDegInclusive &&
+      elbowAngle >= limits.minElbowDegInclusive - (holding ? 12 : 0) &&
+      backAngle >= limits.minBackDegInclusive - (holding ? 5 : 0) &&
       isPlank;
 
     if (!aligned) {
@@ -59,8 +64,9 @@ export class Calibrator {
       this.holdStart = nowMs;
     }
 
-    this.elbowSamples.push(elbowAngle);
-    this.backSamples.push(backAngle);
+    this.samples++;
+    this.elbowTotal += elbowAngle;
+    this.backTotal += backAngle;
 
     const heldForMs = nowMs - this.holdStart;
     const progress = Math.min(heldForMs / (this.holdSeconds * 1000), 1);
@@ -69,11 +75,16 @@ export class Calibrator {
       return { calibrated: false, progress, thresholds: null };
     }
 
-    // Compute means
-    const meanElbow =
-      this.elbowSamples.reduce((a, b) => a + b, 0) / this.elbowSamples.length;
-    const meanBack =
-      this.backSamples.reduce((a, b) => a + b, 0) / this.backSamples.length;
+    const meanElbow = this.elbowTotal / this.samples;
+    const meanBack = this.backTotal / this.samples;
+
+    if (this.solo && (meanElbow < limits.minElbowDegInclusive - 3 || meanBack < limits.minBackDegInclusive - 2)) {
+      this.reset();
+      return { calibrated: false, progress: 0, thresholds: null };
+    }
+    if (this.solo && (elbowAngle < limits.minElbowDegInclusive || backAngle < limits.minBackDegInclusive)) {
+      return { calibrated: false, progress: .99, thresholds: null };
+    }
 
     const thresholds = deriveThresholds(meanElbow, meanBack);
 

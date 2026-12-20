@@ -55,7 +55,7 @@ function prepare(verifyOnly) {
   const policy = json(join(ai, "..", "rulesets", rules.filename));
   checked(JSON.stringify(policy), rules.filename, rules.sha256);
   // Hash engine sources in a stable order, independent of checkout line endings.
-  const sources = ["calibrator", "competitionAdapter", "counter", "engine", "formSummary", "geometry", "index", "poseAnalyzer", "rules", "smoother", "types", "visionAssets"];
+  const sources = ["calibrator", "cameraInput", "competitionAdapter", "counter", "engine", "formSummary", "front", "geometry", "index", "poseAnalyzer", "rules", "session", "smoother", "types", "visionAssets"];
   const engine = sources.map(name => [
     name, readFileSync(join(ai, "src", name + ".ts"), "utf8").replaceAll("\r\n", "\n"),
   ]);

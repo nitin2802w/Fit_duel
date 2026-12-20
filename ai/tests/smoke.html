@@ -15,8 +15,11 @@ async function check() {
   const ctx = canvas.getContext("2d");
   let track;
   let attempts = 0;
-  const timer = setInterval(() => ctx.fillRect(0,0,300,150), 50);
+  let draw = () => ctx.fillRect(0,0,300,150);
+  const timer = setInterval(() => draw(), 50);
   try {
+    el("#saveSetting").checked = false;
+    el("#audioSetting").checked = false;
     Object.defineProperty(app.contentWindow.navigator, "mediaDevices", {value: {
       async getUserMedia() {
         if (++attempts === 1) throw new app.contentWindow.DOMException("Simulated denial","NotAllowedError");
@@ -30,13 +33,46 @@ async function check() {
     if (el("#start").textContent !== "Retry") throw Error("Expected retry");
     for (let i = 0; i < 2; i++) {
       status.textContent = "Testing local model with blank camera " + (i+1);
+      if (i === 1) {
+        el("#reset").click();
+        el('[data-view="front"]').click();
+      }
       el("#start").click();
       for(let n=0; n<200 && el("#phase").textContent !== "Calibrating"; n++) await wait(100);
-      if(el("#cue").textContent !== "Show your full body") throw Error(el("#detail").textContent);
+      const expected = i === 0 ? "Show your full body" : "Show both arms and hands";
+      if(el("#cue").textContent !== expected) throw Error(el("#detail").textContent);
+      if(el("#live").textContent !== "Looking for you") throw Error("Blank stream reported a body");
       el("#finish").click();
       if(track.readyState !== "ended" || el("#phase").textContent !== "Finished") throw Error("Cleanup failed");
     }
-    status.textContent = "PASS - denial, retry, local inference, finish, cleanup and restart";
+    // Exercise real landmark inference as well as blank input. Feed the existing
+    // local demonstration image through a dim canvas stream, without user media.
+    status.textContent = "Testing real model on a visible high plank";
+    el("#reset").click();
+    el('[data-view="side"]').click();
+    const img = el("#side-guide");
+    await img.decode();
+    canvas.width = 640;
+    canvas.height = 480;
+    const scale = .8 * Math.min(640 / img.naturalWidth, 480 / img.naturalHeight);
+    const w = scale * img.naturalWidth, h = scale * img.naturalHeight;
+    draw = () => {
+      ctx.fillStyle = "#333";
+      ctx.fillRect(0, 0, 640, 480);
+      ctx.globalAlpha = .08;
+      ctx.drawImage(img, (640-w)/2, (480-h)/2, w, h);
+      ctx.globalAlpha = 1;
+    };
+    draw();
+    el("#start").click();
+    for(let n=0; n<180 && el("#phase").textContent !== "Tracking"; n++) await wait(100);
+    if(el("#phase").textContent !== "Tracking" || !el("#live").textContent.includes("5/5") ||
+      el("#count").textContent !== "0" || el("#pose-overlay").hidden) {
+      throw Error("Visible pose check failed: " + el("#live").textContent + " " + el("#cue").textContent);
+    }
+    el("#finish").click();
+    if(track.readyState !== "ended" || !el("#pose-overlay").hidden) throw Error("Visible pose cleanup failed");
+    status.textContent = "PASS - denial, retry, blank input, real high-plank detection, calibration, finish, cleanup and restart";
   } finally {
     clearInterval(timer);
     track?.stop();

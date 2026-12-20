@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <title>Front camera setup</title>
+  <desc>Frame both shoulders, elbows and wrists while holding a high plank.</desc>
+  <defs>
+    <linearGradient id="shirt" x2="0" y2="1">
+      <stop stop-color="#9eca68"/><stop offset="1" stop-color="#427144"/>
+    </linearGradient>
+    <g id="arm">
+      <path fill="#bb7957" d="M195 151q-6 33-5 69l-8 83-18 14-10 15h71l-8-19 6-78q12-30 16-77Z"/>
+      <path fill="#e7aa7d" d="m195 175 29 6-19 54-11 66-12 2 8-83Z"/>
+      <path fill="#d5936f" d="M183 301q12-5 27 3l20 19q-3 7-16-1l-3 12h-59l11-16Z"/>
+      <path stroke="#8e523e" stroke-width="3" stroke-linecap="round" d="m166 333 9-11m5 11 6-11m8 11 3-9"/>
+    </g>
+    <g id="joints" stroke="#bcf28a" stroke-width="3">
+      <path d="m224 143-19 83-9 80"/>
+      <g fill="#1f3327"><circle cx="224" cy="143" r="8"/><circle cx="205" cy="226" r="8"/><circle cx="196" cy="306" r="8"/></g>
+    </g>
+  </defs>
+  <ellipse cx="320" cy="330" rx="212" ry="18" fill="#10191a" opacity=".7"/>
+  <g stroke="#6e9484" stroke-width="3" stroke-linecap="round">
+    <path d="M110 115V79h36m348 0h36v36M110 321v36h36m348 0h36v-36"/>
+  </g>
+  <text x="320" y="50" font-size="16" font-family="Segoe UI, sans-serif" font-weight="bold" letter-spacing="3" text-anchor="middle" fill="#b9d9cc">FRONT VIEW</text>
+  <path fill="#192224" d="m275 181 14 105-11 19h33l9-59 9 59h33l-11-19 14-105Z"/>
+  <use href="#arm"/><use href="#arm" transform="translate(640) scale(-1 1)"/>
+  <path fill="url(#shirt)" d="M184 166q1-44 41-53l66-13h58l66 13q40 9 41 53l-57 15-11-22-12 55q-56 24-112 0l-12-55-11 22Z"/>
+  <path fill="#284830" d="m252 158 19 30q49 19 98 0l19-30-12 56q-56 24-112 0Z"/>
+  <path fill="#ce8863" d="M266 133q-5-14 8-10 1-42 46-42t46 42q13-4 8 10l-9 19q-14 40-45 40t-45-40Z"/>
+  <path fill="#202524" d="M275 147q-20-56 21-68 68-22 73 40l-6 28-12-21-27 8-36-7Z"/>
+  <path stroke="#844e3d" stroke-width="4" stroke-linecap="round" d="m293 150 11 3m42-3-11 3m-17 4-3 10h8m-9 10h12"/>
+  <use href="#joints"/><use href="#joints" transform="translate(640) scale(-1 1)"/>
+  <path stroke="#bcf28a" stroke-width="2" stroke-dasharray="6 6" d="M100 143h110m-110 83h91m-91 80h82"/>
+  <g font-family="Segoe UI, sans-serif" font-size="13" text-anchor="end" fill="#d6eadf">
+    <text x="91" y="147">Shoulders</text><text x="91" y="230">Elbows</text><text x="91" y="310">Wrists</text>
+  </g>
+</svg>

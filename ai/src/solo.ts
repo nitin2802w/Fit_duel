@@ -1,10 +1,14 @@
-import { goal, save, chime, duration, enableAudio } from "./training";
+import { cameraView, goal, save, chime, duration, enableAudio } from "./training";
 import { FitDuelEngine, type FrameResult } from "./index";
-import { holdSeconds, rules } from "./rules";
+import { holdSeconds, soloAlignment } from "./rules";
+import { drawPose } from "./posePreview";
 
 const get = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 const video = get<HTMLVideoElement>("video");
+const overlay = get<HTMLCanvasElement>("#pose-overlay");
+const live = get("#live");
+let missingJoint = "";
 const progress = get<HTMLProgressElement>("progress");
 const start = get("#start");
 const finish = get("#finish");
@@ -34,6 +38,9 @@ function release() {
   stream?.getTracks().forEach(track => track.stop());
   stream = undefined;
   video.srcObject = null;
+  overlay.hidden = true;
+  overlay.width = overlay.height = 0;
+  missingJoint = "";
   engine?.destroy();
   engine = undefined;
   video.hidden = get("#live").hidden = finish.hidden = align.hidden = progress.hidden = true;
@@ -57,11 +64,17 @@ function stop() {
   get("#result").textContent = duration(seconds);
   phase.textContent = "Finished";
   get("#title").textContent = started === undefined ? "Setup ended" : goal.mode === "reps" && reps >= goal.reps ? "Goal reached!" : "Session complete";
-  get("#instructions").textContent = "Camera off. Start again whenever you are ready.";
+  const front = cameraView === "front";
+  get("#instructions").textContent = front
+    ? "Camera off. Front view estimates depth only. Choose Side view to check back alignment."
+    : "Camera off. Start again whenever you are ready.";
   label.textContent = "SESSION SUMMARY";
   cue.textContent = count.textContent + (count.textContent === "1" ? " valid rep" : " valid reps");
   if (started !== undefined && summary) {
     detail.textContent = `${summary.completed} completed · ${summary.invalid} invalid`;
+    get("#accuracy-label").textContent = front ? "Depth pass rate" : "Form accuracy";
+    get("#back-label").hidden = get("#form-back").hidden = front;
+    get("#both-label").hidden = get("#form-both").hidden = front;
     get("#form-accuracy").textContent = summary.formAccuracy === null
       ? "—" : (summary.formAccuracy * 100).toFixed(1) + "%";
     get("#form-shallow").textContent = String(summary.shallow);
@@ -108,11 +121,22 @@ function render(result: FrameResult) {
   label.textContent = !aligning ? "LIVE FEEDBACK"
     : started === undefined ? "ALIGNMENT" : "REALIGN TO RESUME";
   let message: string = result.rep.feedback;
-  if (aligning) {
+  if (cameraView === "front") {
+    if (!aligning) started ??= performance.now();
+    if (message === "Go!" && result.rep.stage === "down") message = "Push back up";
+    detail.textContent = message === "Show both arms and hands"
+      ? "Move back until both shoulders, elbows and wrists are visible."
+      : message === "Keep your hands in place"
+      ? "Return to your starting spot or recalibrate."
+      : aligning ? `Face the camera and hold a high plank for ${holdSeconds} seconds.`
+      : message === "Return to straight arms" ? "Fully extend both arms to resume."
+      : "Keep your hands planted. Lower and return to straight arms.";
+  } else if (aligning) {
     message = !result.detected ? "Show your full body"
       : !result.isPlank ? "Get into a high plank"
-      : (result.elbowAngle ?? 0) < rules.calibration.minElbowDegInclusive ? "Straighten your arms"
-      : (result.backAngle ?? 0) < rules.calibration.minBackDegInclusive ? "Line up shoulders, hips and feet"
+      : result.calibrationProgress > 0 && result.calibrationProgress < .99 ? "Hold steady"
+      : (result.elbowAngle ?? 0) < soloAlignment.minElbowDegInclusive ? "Straighten your arms"
+      : (result.backAngle ?? 0) < soloAlignment.minBackDegInclusive ? "Line up shoulders, hips and feet"
       : "Hold steady";
     detail.textContent = `Stay side-on with your feet in view for ${holdSeconds} seconds.`;
   } else {
@@ -125,6 +149,16 @@ function render(result: FrameResult) {
       : message === "Go!" || message === "Tracking restored"
       ? "Lower your body, then fully extend your arms."
       : "";
+  }
+  if (!result.detected) {
+    if (missingJoint) message = missingJoint;
+    detail.textContent = missingJoint
+      ? "Move back until the highlighted joints are all green."
+      : "Center yourself in the frame and add light from in front of you.";
+  } else if (aligning && !result.isPlank) {
+    detail.textContent = cameraView === "front"
+      ? "Center both hands and shoulders. Keep the camera low and level."
+      : "Turn sideways so your shoulders, hips and ankles form a line across the screen.";
   }
   if (cue.textContent !== message) cue.textContent = message;
 }
@@ -152,7 +186,8 @@ async function begin() {
   cue.textContent = "Allow camera access";
   detail.textContent = "The camera is used only for this session.";
   get("#title").textContent = "Starting camera";
-  get("#instructions").textContent = "Keep your whole body visible from the side.";
+  get("#instructions").textContent = cameraView === "front"
+    ? "Face the camera with both arms in frame." : "Keep your whole body visible from the side.";
   try {
     const media = await navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false,
@@ -167,12 +202,22 @@ async function begin() {
     });
     video.srcObject = media;
     get("#offline").hidden = true;
-    get("#mirror").hidden = video.hidden = get("#live").hidden = false;
+    live.textContent = "Camera on";
+    live.classList.add("searching");
+    get("#mirror").hidden = video.hidden = live.hidden = false;
     get("#intro").hidden = true;
     cue.textContent = "Loading pose tracker";
     await video.play();
     if (generation !== id) return;
     const tracker = await FitDuelEngine.create({
+      cameraView,
+      onPreview(points, width, height) {
+        overlay.hidden = false;
+        const { label, hint } = drawPose(overlay, points, width, height, cameraView === "front");
+        if (live.textContent !== label) live.textContent = label;
+        live.classList.toggle("searching", !points.length || !!hint);
+        missingJoint = hint;
+      },
       onFrame: render,
       onRepEvent: event => { if (event.valid) chime(); },
     });
@@ -181,7 +226,9 @@ async function begin() {
     finish.textContent = "Finish session";
     get("#score").hidden = false;
     get("#title").textContent = goal.mode === "reps" ? goal.reps+" rep goal" : goal.mode === "timed" ? duration(goal.timed)+" challenge" : "Free play";
-    get("#instructions").textContent = "Keep your full body in view. Recalibrating preserves your score.";
+    get("#instructions").textContent = cameraView === "front"
+      ? "Front view · Depth only. Keep both arms visible. Recalibrating preserves your score."
+      : "Keep your full body in view. Recalibrating preserves your score.";
     function loop(ts: number) {
       if (generation !== id) return;
       try {

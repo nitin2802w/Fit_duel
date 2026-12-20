@@ -5,6 +5,7 @@ const pressed = (button: HTMLElement, value: boolean) => button.setAttribute("ar
 const modes = { free: "Free play", reps: "Rep goal", timed: "Timed" };
 type Mode = keyof typeof modes;
 export const goal = {mode: "free" as Mode, reps: 10, timed: 60};
+export let cameraView: "side" | "front" = "side";
 type Entry = {mode: Mode; count: number; seconds: number; date: number};
 const historyKey = "fitduel.sessions";
 const preferences = ["audioSetting","mirrorSetting","saveSetting"];
@@ -58,14 +59,34 @@ $("newTab").onclick = () => historyView(false);
 $("historyTab").onclick = () => historyView(true);
 const defaultTitle = $("title").textContent;
 const defaultHint = $("instructions").textContent;
+const sideGuide = $("guide-text").textContent;
+function showView(view: typeof cameraView) {
+  cameraView = view;
+  const front = view === "front";
+  document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b => pressed(b, b.dataset.view === view));
+  $("side-guide").hidden = front;
+  $("front-guide").hidden = !front;
+  $("title").textContent = front ? "Front view · Solo beta" : defaultTitle;
+  $("instructions").textContent = front
+    ? "Place the camera low and directly in front. Keep both shoulders, elbows and hands in view."
+    : defaultHint;
+  $("guide-title").textContent = front ? "Set up a front view" : "Set up a side view";
+  $("guide-text").textContent = front
+    ? "Face a low, level camera. Keep both arms in frame, even at the bottom of each rep. Keep your hands planted. This view estimates depth only. Choose Side view for back alignment."
+    : sideGuide;
+}
+document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(button => {
+  button.onclick = () => {
+    if (!$("setup").hidden) showView(button.dataset.view === "front" ? "front" : "side");
+  };
+});
 function reset() {
   if ($("start").hidden) return;
   historyView(false);
   $("session").hidden = $("reset").hidden = $("score").hidden = true;
   $("tabs").hidden = false;
   $("start").textContent = "Start camera";
-  $("title").textContent = defaultTitle;
-  $("instructions").textContent = defaultHint;
+  showView(cameraView);
 }
 $("reset").onclick = $("train").onclick = reset;
 document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(button => {

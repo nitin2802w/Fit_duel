@@ -1,0 +1,151 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FitDuel simulated solo regression</title>
+<p id="status">Loading simulated input</p>
+<script type="module">
+import { PoseLandmarker } from "@mediapipe/tasks-vision";
+import { FitDuelEngine } from "../src/engine.ts";
+import { decodePose } from "../replay/landmarks.ts";
+import suite from "../../tests/fixtures/replay.v1.json";
+
+const el = id => document.getElementById(id);
+const read = id => el(id).textContent;
+const check = (ok, message) => { if (!ok) throw new Error(message); };
+const waitFor = async (condition, label) => {
+  const deadline = Date.now() + 15000;
+  while (!condition()) {
+    check(Date.now() < deadline, label + " timed out. Last cue was " + read("cue"));
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+};
+
+async function run() {
+  // Mount the app in this test document. Its own history and camera are untouched.
+  const html = await (await fetch("/")).text();
+  const page = new DOMParser().parseFromString(html, "text/html");
+  document.body.append(...page.querySelectorAll("body > aside, body > main, body > dialog"));
+  const saved = new Map([["fitduel.audioSetting", "false"]]);
+  Object.defineProperty(window, "localStorage", { value: {
+    getItem: key => saved.get(key) ?? null,
+    setItem: (key, value) => saved.set(key, value),
+  }});
+  const canvas = document.createElement("canvas");
+  canvas.width = suite.width;
+  canvas.height = suite.height;
+  const ctx = canvas.getContext("2d");
+  const tracks = [];
+  Object.defineProperty(navigator, "mediaDevices", { value: {
+    getUserMedia: async () => {
+      const stream = canvas.captureStream(30);
+      tracks.push(stream.getVideoTracks()[0]);
+      return stream;
+    },
+  }});
+
+  // Supply timestamps and detector output only. The real engine, render loop,
+  // goals, end-of-session summary and track cleanup all run in the app.
+  const poses = new Map(Object.entries(suite.poses).map(([name, rows]) => [name, decodePose(rows, name)]));
+  const sequence = [];
+  const feed = (pose, n = 1, delta = 100) => {
+    for (let i = 0; i < n; i++) sequence.push({ pose, delta });
+  };
+  let topPose = "top";
+  const rep = (pose = topPose === "top" ? "deep" : "frontDeep") => { feed(pose, 6); feed(topPose, 6); };
+  let clock = 0, current, closed = 0;
+  const tick = FitDuelEngine.prototype.processVideoFrame;
+  FitDuelEngine.prototype.processVideoFrame = function(video) {
+    const step = sequence.shift() ?? { pose: topPose, delta: 100 };
+    current = poses.get(step.pose);
+    clock += step.delta;
+    return tick.call(this, video, clock);
+  };
+  PoseLandmarker.createFromOptions = async () => ({
+    detectForVideo: () => current,
+    close: () => { closed++; },
+  });
+  const now = performance.now.bind(performance);
+  let offset = 0;
+  performance.now = () => now() + offset;
+  const timer = setInterval(() => ctx.fillRect(0, 0, canvas.width, canvas.height), 30);
+  const start = async (mode, view = "side") => {
+    el("status").textContent = "Checking " + view + " " + mode;
+    if (!el("reset").hidden) el("reset").click();
+    document.querySelector('[data-view="' + view + '"]').click();
+    topPose = view === "front" ? "frontTop" : "top";
+    check(el("side-guide").hidden === (view === "front"), "Wrong setup diagram");
+    document.querySelector('[data-mode="' + mode + '"]').click();
+    if (mode !== "free") el("choices").firstElementChild.click();
+    sequence.length = 0;
+    feed(topPose, 16);
+    el("start").click();
+    await waitFor(() => read("phase") === "Tracking", mode + " calibration");
+    const joints = view === "front" ? 6 : 5;
+    check(read("live").includes(joints + "/" + joints) && !el("pose-overlay").hidden, "Missing joint preview");
+    check(read("count") === "0" && el("form-summary").hidden, "Stale result on restart");
+  };
+  const finished = async (count, expected, mode) => {
+    await waitFor(() => read("phase") === "Finished", mode + " finish");
+    check(Number(read("count")) === count && read("detail") === expected, mode + " summary");
+    const front = topPose === "frontTop";
+    check(el("form-back").hidden === front && el("form-both").hidden === front &&
+      read("accuracy-label") === (front ? "Depth pass rate" : "Form accuracy"), "Wrong form criteria");
+    check(tracks.every(track => track.readyState === "ended"), mode + " left a stream open");
+    check(document.querySelector("video").srcObject === null && closed === tracks.length, mode + " cleanup");
+    check(el("pose-overlay").hidden && el("pose-overlay").width === 0, "Overlay not cleared");
+    const entry = JSON.parse(saved.get("fitduel.sessions"))[0];
+    check(entry.mode === mode && entry.count === count, mode + " history");
+    check(Object.keys(entry).sort().join() === "count,date,mode,seconds", "Unexpected history fields");
+  };
+  try {
+    await import("../src/solo.ts");
+    await start("free");
+    rep();
+    feed("deep", 6);
+    feed("missing");
+    feed("top", 1, 151);
+    rep();
+    await waitFor(() => !sequence.length, "free play");
+    el("finish").click();
+    await finished(2, "2 completed · 0 invalid", "free");
+    await start("reps");
+    rep("both");
+    for (let i = 0; i < 5; i++) rep();
+    await finished(5, "6 completed · 1 invalid", "reps");
+    check(read("title") === "Goal reached!" && read("form-both") === "1" &&
+      read("form-accuracy") === "83.3%", "Rep goal or overlap mismatch");
+    await start("timed");
+    rep();
+    await waitFor(() => !sequence.length, "timed rep");
+    offset += 30000;
+    await finished(1, "1 completed · 0 invalid", "timed");
+    check(read("result") === "00:30", "Incorrect time limit");
+    await start("free", "front");
+    rep("frontShallow");
+    rep();
+    await waitFor(() => !sequence.length, "front free play");
+    el("finish").click();
+    await finished(1, "2 completed · 1 invalid", "free");
+    check(read("form-shallow") === "1" && read("form-accuracy") === "50.0%", "Front depth summary");
+    await start("reps", "front");
+    for (let i = 0; i < 5; i++) rep();
+    await finished(5, "5 completed · 0 invalid", "reps");
+    await start("timed", "front");
+    rep();
+    await waitFor(() => !sequence.length, "front timed rep");
+    offset += 30000;
+    await finished(1, "1 completed · 0 invalid", "timed");
+    check(read("result") === "00:30", "Front timer");
+    await start("free");
+    rep();
+    await waitFor(() => !sequence.length, "back to side");
+    el("finish").click();
+    await finished(1, "1 completed · 0 invalid", "free");
+    check(JSON.parse(saved.get("fitduel.sessions")).length === 7, "Duplicate history");
+    el("status").textContent = "PASS - both views, free play, goal 5, timed 1, view switching, history and cleanup";
+  } finally {
+    clearInterval(timer);
+    tracks.forEach(track => track.stop());
+  }
+}
+run().catch(e => el("status").textContent = "FAIL - " + e.message);
+</script>
