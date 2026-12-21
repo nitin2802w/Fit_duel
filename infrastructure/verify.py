@@ -100,7 +100,7 @@ class TestStack:
             info = self.compose("ps", "--format", "json", service, capture=True)
             require("->" not in json.loads(info)["Ports"], f"Published private service {service}")
         require(self.sql("SELECT current_database()") == "fitduel_test", "Wrong database")
-        require(self.sql("SELECT version_num FROM alembic_version") == "0001_platform", "Wrong revision")
+        require(self.sql("SELECT version_num FROM alembic_version") == "0002_guests", "Wrong revision")
         require(self.sql("SELECT has_schema_privilege('fitduel_app','fitduel','CREATE')") == "f",
                 "Application role has schema ownership")
         print("PASS isolated boot, API, private ports, manifest and permissions", flush=True)
@@ -142,6 +142,8 @@ class TestStack:
 
 
 def verify() -> None:
+    from guest_checks import guest_checks
+
     with tempfile.TemporaryDirectory(prefix="fitduel-test-") as folder:
         stack = TestStack(Path(folder) / "test.env")
         try:
@@ -149,6 +151,7 @@ def verify() -> None:
             if os.environ.get("FITDUEL_CHECK_BROWSER") == "1":
                 subprocess.run(["node", "infrastructure/browser.mjs"], cwd=ROOT, check=True,
                                env={**stack.env, "FITDUEL_TEST_ORIGIN": stack.origin}, timeout=180)
+            guest_checks(stack)
             stack.replay()
             stack.failover()
         finally:

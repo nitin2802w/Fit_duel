@@ -22,6 +22,9 @@
 <main>
   <header>
     <h1>Push-ups</h1><span class="badge">Solo</span>
+    <button id="guest-toggle" data-open="guest-panel" aria-haspopup="dialog" hidden>
+      <i data-icon="guest"></i><span id="guest-label">Guest</span>
+    </button>
     <button id="sound" title="Toggle sound" aria-label="Sound" aria-pressed="true"><i data-icon="sound"></i></button>
     <button id="expand" title="Focus mode" aria-label="Focus mode" aria-pressed="false"><i data-icon="expand"></i></button>
   </header>
@@ -87,6 +90,22 @@
 </main>
 <dialog>
   <button id="close" aria-label="Close"><i data-icon="close"></i></button>
+  <section id="guest-panel" hidden>
+    <h2 id="guest-title">Play as a guest</h2>
+    <div id="guest-policy">
+      <p>Get a random player name without registering. You can also train without a guest session.</p>
+      <p>Your guest profile lasts 24 hours. A cookie signs you in for up to 12 hours or 30 minutes of inactivity. Your camera and solo history stay on this device.</p>
+      <details><summary>Push-up rules v1.0</summary><p>Start in a high plank, lower to the required depth, then return to the top with a straight body. Competitive scoring requires a side view. Front view is for solo practice.</p></details>
+      <small>By continuing, you accept the guest policy v1 and push-up rules v1.0.</small>
+    </div>
+    <div id="guest-info" hidden>
+      <div class="row">Activity<strong id="guest-activity"></strong></div>
+      <div class="row">Session ends by<strong id="guest-expiry"></strong></div>
+      <small>After 30 minutes of inactivity you’ll be signed out. Signing out ends access to this guest profile. Solo history stays in this browser.</small>
+    </div>
+    <p id="guest-message" role="status"></p>
+    <button id="guest-action" disabled>Continue as guest</button>
+  </section>
   <section id="guide" hidden>
     <h2>Push-up form guide</h2>
     <ol><li><strong id="guide-title">Set up a side view</strong><p id="guide-text">Place your camera far enough away to see your hands, shoulders, hips and feet.</p></li>
@@ -103,5 +122,6 @@
   </section>
 </dialog>
 <script type="module" src="/src/solo.ts"></script>
+<script type="module" src="/src/guest.ts"></script>
 </body>
 </html>

@@ -26,6 +26,21 @@ header{margin-bottom:18px;gap:8px}
 h1{font-size:34px;letter-spacing:-1.1px;font-weight:800}
 .badge{padding:4px 10px;border-radius:6px;color:#bbdda0;background:#48513b;font-size:13px;font-weight:700;margin-left:5px}
 #sound{margin-left:auto}
+#guest-toggle{margin-left:auto;gap:6px;min-width:0;font-size:14px}
+#guest-toggle:not([hidden]) + #sound{margin-left:0}
+#guest-toggle[data-active=true]{color:var(--green);background:#9ad25a13}
+#guest-panel h2{overflow-wrap:anywhere;padding-right:18px}
+#guest-panel p:not(:empty),#guest-panel small{margin-top:14px}
+#guest-panel small{font-size:13px}
+#guest-panel summary{margin-top:14px;color:var(--green);font-size:14px;cursor:pointer}
+#guest-message{color:#ffce85}
+#guest-panel .row{font-size:14px;gap:12px;color:var(--muted)}
+#guest-panel strong{color:white;text-align:right}
+#guest-action{margin-top:18px;width:100%;padding:13px;background:#81b64c;color:#14200d;border-bottom:4px solid #537d2a}
+#guest-action:hover{filter:brightness(1.1)}
+#guest-action:disabled{opacity:.6;cursor:wait}
+@media(max-width:520px){#guest-label{display:none}#guest-toggle{font-size:16px}}
+@media(max-width:360px){.badge{display:none}}
 header button,#mirror{background:#ffffff0c;color:#d4d3d0;position:relative}
 #sound[aria-pressed=false]:after,#mirror[aria-pressed=false]:after{content:"";position:absolute;width:25px;height:2px;background:currentColor;transform:rotate(45deg)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,28vw,386px);gap:22px}

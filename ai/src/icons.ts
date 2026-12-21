@@ -1,4 +1,5 @@
 const icons: Record<string,string> = {
+ guest:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/>',
  side:'<circle cx="18" cy="6" r="2.5"/><path d="M3 18 7 15 14 9 16 18M12 18h7"/>',
  front:'<circle cx="12" cy="6" r="3"/><path d="M3 19h4m10 0h4M5 19V10l4-1m6 0 4 1v9M9 14h6"/>',
  logo:'<g stroke="none" fill="#94cc55"><path d="M1 21 8 3h16l-2 5H12l-1 3h8l-2 5H9l-2 5Z"/><path fill="white" d="M11 18h5l-1 3h-5Z"/></g>',

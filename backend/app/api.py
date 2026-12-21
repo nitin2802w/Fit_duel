@@ -9,6 +9,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import ApiSettings
+from app.errors import install_errors
+from app.guests import routes
 from app.resources import Resources, connect
 from app.seed import fixture
 
@@ -20,6 +22,8 @@ def checks(resources: Resources, release: str, engine: str, model: str) -> dict[
             result["postgres"] = conn.scalar(text("""
                 SELECT 1 FROM fitduel.rulesets
                 WHERE exercise='pushup' AND version=1 AND engine_hash=:engine AND model_hash=:model
+                  AND to_regclass('fitduel.sessions') IS NOT NULL
+                  AND to_regclass('fitduel.activities') IS NOT NULL
             """), {"engine": engine, "model": model}) == 1
     except SQLAlchemyError:
         pass
@@ -42,6 +46,8 @@ def create_app(settings: ApiSettings) -> FastAPI:
 
     app = FastAPI(title="FitDuel", version="1.0.0", lifespan=lifespan,
                   docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+    install_errors(app, settings.public_origin)
+    app.include_router(routes(settings, rules["version"]))
 
     @app.get("/api/v1/health/live")
     def live() -> dict[str, str]:

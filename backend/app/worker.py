@@ -2,6 +2,7 @@
 
 import logging
 import signal
+import time
 from pathlib import Path
 from threading import Event
 from typing import Any
@@ -73,9 +74,14 @@ def run() -> None:
     signal.signal(signal.SIGINT, shutdown)
     with connect(settings, worker=True) as resources:
         LOG.info("Worker started")
+        next_cleanup = 0.0
         while not stop.is_set():
             try:
                 tick(resources, settings.release_sha)
+                if time.monotonic() >= next_cleanup:
+                    with resources.db.begin() as conn:
+                        conn.execute(text("SELECT fitduel.prune_guests()"))
+                    next_cleanup = time.monotonic() + 60
             except (SQLAlchemyError, RedisError) as exc:
                 LOG.warning("Dependency unavailable (%s), retrying", type(exc).__name__)
             stop.wait(1)

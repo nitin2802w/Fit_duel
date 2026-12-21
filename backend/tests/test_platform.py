@@ -1,6 +1,7 @@
 import json
 import secrets
 from unittest.mock import MagicMock
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,6 +13,7 @@ from app.api import create_app
 from app.config import ApiSettings, RuntimeSettings
 from app.resources import Resources
 from app.seed import DATA, fixture, seed
+from app.sessions import GuestSessions
 from app.worker import ACK, RETRY, process_jobs
 
 
@@ -125,3 +127,58 @@ def test_worker_retries_delivery_before_acknowledging(settings):
     process_jobs(resources)
     conn.execute.assert_called_with(ACK, {"id": "id", "attempt": 2})
     cache.delete.assert_called_with("fitduel:test:local:rules:rules:1")
+
+
+@pytest.mark.parametrize("path", ["/auth/touch", "/auth/logout", "/auth/guest"])
+def test_missing_origin_never_reaches_storage(settings, path):
+    app = create_app(settings)
+    with TestClient(app) as client:
+        resources = MagicMock()
+        app.state.resources = resources
+        result = client.post("/api/v1" + path)
+        assert result.status_code == 403
+        assert result.json()["code"] == "ORIGIN_DENIED"
+        assert result.json()["requestId"] == result.headers["X-Request-ID"]
+        assert not resources.mock_calls
+
+
+@pytest.mark.parametrize("body", [
+    {"accepted": "true"}, {"policyVersion": 1}, {"rulesetVersion": True}, {"member": True},
+])
+def test_invalid_guest_input_never_echoed(settings, body):
+    with TestClient(create_app(settings)) as client:
+        headers = {"Origin": settings.public_origin, "Idempotency-Key": str(uuid4())}
+        result = client.post("/api/v1/auth/guest", headers=headers,
+                             json={"policyVersion": "guest-v1", "rulesetVersion": 1, "accepted": True, **body})
+        assert result.status_code == 422
+        assert result.json()["code"] == "INVALID_REQUEST"
+        assert set(result.json()) == {"code", "message", "requestId"}
+
+
+def test_guest_storage_failures_are_redacted(settings):
+    app = create_app(settings)
+    with TestClient(app) as client:
+        resources = MagicMock()
+        app.state.resources = resources
+        resources.cache.pipeline.side_effect = RedisFailure("private failure")
+        headers = {"Origin": settings.public_origin, "Idempotency-Key": str(uuid4())}
+        create = client.post("/api/v1/auth/guest", headers=headers,
+                             json={"policyVersion": "guest-v1", "rulesetVersion": 1, "accepted": True})
+        resources.db.begin.assert_not_called()
+        resources.db.connect.side_effect = OperationalError(None, None, Exception("private failure"))
+        me = client.get("/api/v1/me")
+        for result in (create, me):
+            assert result.status_code == 503
+            assert result.json()["code"] == "UNAVAILABLE"
+            assert UUID(result.json()["requestId"]).version == 4
+            assert "private failure" not in result.text
+            assert "Set-Cookie" not in result.headers
+
+
+def test_guest_digest_purposes_and_keys_are_distinct(settings):
+    service = GuestSessions(settings, 1)
+    token = secrets.token_hex(32)
+    digests = {service.digest(purpose, token) for purpose in ("csrf", "stored-csrf", "token", "source")}
+    assert len(digests) == 4 and token not in digests
+    second = ApiSettings(session_key=secrets.token_hex(32))
+    assert GuestSessions(second, 1).digest("token", token) not in digests
