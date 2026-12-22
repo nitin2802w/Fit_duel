@@ -48,7 +48,7 @@ header button,#mirror{background:#ffffff0c;color:#d4d3d0;position:relative}
 .preview,.tip,.panel,dialog{border-radius:12px;background:var(--panel);box-shadow:0 3px 0 #0002}
 .preview{position:relative;overflow:hidden;aspect-ratio:1.5;flex:auto;background:#161615}
 .preview img,video,#pose-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#pose-overlay{pointer-events:none}
+#pose-overlay{pointer-events:none;background:#161615}
 .preview img{object-fit:cover}
 video.mirrored,video.mirrored+#pose-overlay{transform:scaleX(-1)}
 .indicator,#mirror,#score{position:absolute;top:16px;left:16px;background:#121516cf;border-radius:7px}

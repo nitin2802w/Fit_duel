@@ -3,6 +3,7 @@
 <title>FitDuel simulated solo regression</title>
 <p id="status">Loading simulated input</p>
 <script type="module">
+import "../src/style.css";
 import { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { FitDuelEngine } from "../src/engine.ts";
 import { decodePose } from "../replay/landmarks.ts";
@@ -30,8 +31,16 @@ async function run() {
     setItem: (key, value) => saved.set(key, value),
   }});
   const canvas = document.createElement("canvas");
-  canvas.width = suite.width;
-  canvas.height = suite.height;
+  // Simulate a 1.5x backing texture with smaller reported video dimensions.
+  // A direct video upload used to lose the bottom and right thirds of this frame.
+  canvas.width = 960;
+  canvas.height = 720;
+  const video = document.querySelector("video");
+  let width = 640, height = 480;
+  Object.defineProperties(video, {
+    videoWidth: { get: () => width },
+    videoHeight: { get: () => height },
+  });
   const ctx = canvas.getContext("2d");
   const tracks = [];
   Object.defineProperty(navigator, "mediaDevices", { value: {
@@ -51,7 +60,7 @@ async function run() {
   };
   let topPose = "top";
   const rep = (pose = topPose === "top" ? "deep" : "frontDeep") => { feed(pose, 6); feed(topPose, 6); };
-  let clock = 0, current, closed = 0;
+  let clock = 0, current, closed = 0, detectedFrame;
   const tick = FitDuelEngine.prototype.processVideoFrame;
   FitDuelEngine.prototype.processVideoFrame = function(video) {
     const step = sequence.shift() ?? { pose: topPose, delta: 100 };
@@ -60,13 +69,47 @@ async function run() {
     return tick.call(this, video, clock);
   };
   PoseLandmarker.createFromOptions = async () => ({
-    detectForVideo: () => current,
+    detectForVideo: source => {
+      detectedFrame = source;
+      return current;
+    },
     close: () => { closed++; },
   });
   const now = performance.now.bind(performance);
   let offset = 0;
   performance.now = () => now() + offset;
-  const timer = setInterval(() => ctx.fillRect(0, 0, canvas.width, canvas.height), 30);
+  function paint() {
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ddd";
+    ctx.fillRect(canvas.width / 2, 0, canvas.width / 2, canvas.height);
+    // Red targets around the synthetic wrist positions in both views.
+    ctx.fillStyle = "#f22";
+    for (const pose of [suite.poses.top, suite.poses.frontTop]) {
+      const [,x,y] = pose.find(([id]) => id === 15);
+      ctx.fillRect(x * canvas.width - 36, y * canvas.height - 36, 72, 72);
+    }
+  }
+  paint();
+  const timer = setInterval(paint, 30);
+  function checkPreview() {
+    const overlay = el("pose-overlay");
+    const wrist = current.landmarks[0][15];
+    const x = Math.round(wrist.x * width), y = Math.round(wrist.y * height);
+    const at = (surface, dx = 0) => surface.getContext("2d").getImageData(x+dx, y, 1, 1).data;
+    const red = pixel => pixel[0] > 180 && pixel[1] < 90;
+    check(detectedFrame instanceof HTMLCanvasElement && detectedFrame.width === width &&
+      detectedFrame.height === height && red(at(detectedFrame)), "Detector missed the wrist target");
+    check(overlay.width === width && overlay.height === height && at(overlay)[1] > 220 &&
+      red(at(overlay, 10)), "Preview wrist and source pixels separated");
+    check(getComputedStyle(overlay).objectFit === "contain", "Preview was stretched");
+    for (const mirrored of [true, false]) {
+      if (el("mirror").getAttribute("aria-pressed") !== String(mirrored)) el("mirror").click();
+      check((getComputedStyle(overlay).transform !== "none") === mirrored, "Wrong mirror transform");
+      check(red(at(overlay, 10)), "Mirror must not change source coordinates");
+    }
+    el("mirror").click();
+  }
   const start = async (mode, view = "side") => {
     el("status").textContent = "Checking " + view + " " + mode;
     if (!el("reset").hidden) el("reset").click();
@@ -81,6 +124,7 @@ async function run() {
     await waitFor(() => read("phase") === "Tracking", mode + " calibration");
     const joints = view === "front" ? 6 : 5;
     check(read("live").includes(joints + "/" + joints) && !el("pose-overlay").hidden, "Missing joint preview");
+    checkPreview();
     check(read("count") === "0" && el("form-summary").hidden, "Stale result on restart");
   };
   const finished = async (count, expected, mode) => {
@@ -123,6 +167,12 @@ async function run() {
     rep("frontShallow");
     rep();
     await waitFor(() => !sequence.length, "front free play");
+    width = 480;
+    height = 360;
+    await waitFor(() => read("phase") === "Calibrating", "camera resize");
+    await waitFor(() => read("phase") === "Tracking", "new wrist calibration");
+    check(read("count") === "1", "Camera resize lost a completed rep");
+    checkPreview();
     el("finish").click();
     await finished(1, "2 completed · 1 invalid", "free");
     check(read("form-shallow") === "1" && read("form-accuracy") === "50.0%", "Front depth summary");
@@ -141,7 +191,7 @@ async function run() {
     el("finish").click();
     await finished(1, "1 completed · 0 invalid", "free");
     check(JSON.parse(saved.get("fitduel.sessions")).length === 7, "Duplicate history");
-    el("status").textContent = "PASS - both views, free play, goal 5, timed 1, view switching, history and cleanup";
+    el("status").textContent = "PASS - both views, scaled camera, mirror, resize, free play, goal 5, timed 1, view switching, history and cleanup";
   } finally {
     clearInterval(timer);
     tracks.forEach(track => track.stop());

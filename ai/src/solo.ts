@@ -211,11 +211,11 @@ async function begin() {
     if (generation !== id) return;
     const tracker = await FitDuelEngine.create({
       cameraView,
-      onPreview(points, width, height) {
+      onPreview(points, width, height, frame) {
         overlay.hidden = false;
-        const { label, hint } = drawPose(overlay, points, width, height, cameraView === "front");
+        const { label, hint, nearEdge } = drawPose(overlay, points, width, height, cameraView === "front", frame);
         if (live.textContent !== label) live.textContent = label;
-        live.classList.toggle("searching", !points.length || !!hint);
+        live.classList.toggle("searching", !points.length || !!hint || nearEdge);
         missingJoint = hint;
       },
       onFrame: render,

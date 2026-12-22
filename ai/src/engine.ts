@@ -10,7 +10,8 @@ export type FitDuelEngineOptions = SessionOptions & {
   wasmLoaderUrl?: string;
   modelAssetPath?: string;
   /** Ephemeral, on-device preview only. Never included in rep events or history. */
-  onPreview?: (points: readonly NormalizedLandmark[], width: number, height: number) => void;
+  onPreview?: (points: readonly NormalizedLandmark[], width: number, height: number,
+    frame?: HTMLCanvasElement) => void;
 };
 
 /** Browser camera adapter. All scoring lives in the shared push-up session. */
@@ -54,10 +55,16 @@ export class FitDuelEngine {
   processVideoFrame(video: HTMLVideoElement, timestampMs: number): FrameResult {
     const { videoWidth, videoHeight } = video;
     return this.session.processFrame(timestampMs, videoWidth, videoHeight, () => {
+      const previous = this.camera?.previewFrame;
+      if (previous?.width && (previous.width !== videoWidth || previous.height !== videoHeight)) {
+        // The front calibration stores wrist positions in frame pixels. Never
+        // compare across a camera resolution change or carry a partial rep.
+        this.session.realign();
+      }
       const reading = this.camera
         ? this.camera.read(this.landmarker, video, timestampMs)
         : this.landmarker.detectForVideo(video, timestampMs);
-      this.onPreview?.(reading.landmarks[0] ?? [], videoWidth, videoHeight);
+      this.onPreview?.(reading.landmarks[0] ?? [], videoWidth, videoHeight, this.camera?.previewFrame);
       return reading;
     });
   }

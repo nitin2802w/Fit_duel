@@ -23,25 +23,33 @@ export function previewStatus(points: readonly NormalizedLandmark[], front: bool
   const ids = front ? arms : rank(side) >= rank(other) ? side : other;
   const missing = ids.filter(i => !visible(points[i]));
   const seen = ids.length - missing.length;
+  // The model can report confident joints even when a wrist or ankle is
+  // about to leave the frame. Advise on framing without changing scoring.
+  const nearEdge = !missing.length && ids.some(i => {
+    const { x, y } = points[i]!;
+    return Math.min(x, y, 1-x, 1-y) < .04;
+  });
   const name = names[missing[0] ?? -1];
   return {
-    ids,
-    label: points.length ? `Body found · ${seen}/${ids.length} joints` : "Looking for you",
+    ids, nearEdge,
+    label: nearEdge ? `${seen}/${ids.length} joints · Leave more room`
+      : points.length ? `Body found · ${seen}/${ids.length} joints` : "Looking for you",
     hint: points.length && name && missing.length
       ? front ? `Show both ${name}s` : `Show your ${name}`
       : "",
   };
 }
 
-/** Draw on a transparent layer in the same pixel space and mirror mode as the video. */
+/** Composite before CSS fits and mirrors the result. A later video frame cannot drift underneath. */
 export function drawPose(canvas: HTMLCanvasElement, points: readonly NormalizedLandmark[],
-  width: number, height: number, front: boolean) {
+  width: number, height: number, front: boolean, frame?: HTMLCanvasElement) {
   const status = previewStatus(points, front);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return status;
-  ctx.clearRect(0, 0, width, height);
+  if (frame) ctx.drawImage(frame, 0, 0, width, height);
+  else ctx.clearRect(0, 0, width, height);
   const scale = Math.max(1, Math.min(width, height) / 480);
   ctx.lineWidth = 3 * scale;
   ctx.strokeStyle = "#bffa78";
