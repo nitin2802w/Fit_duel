@@ -19,6 +19,9 @@ nav .active{background:#393934;box-shadow:inset 3px 0 var(--green)}
 .compact{--rail:72px}
 .compact aside span,.focus aside{display:none}
 .compact aside button{justify-content:center}
+.running #duel{display:none}
+@media(max-width:380px){aside nav button,aside .bottom button{padding:6px}}
+@media(max-width:335px){aside .brand span{display:none}}
 .focus{display:block}
 main{width:min(1160px,93%);margin:auto;padding:32px 0 7vh}
 header,.tip,.indicator span,.privacy,.row,label{display:flex;align-items:center}

@@ -7,7 +7,7 @@ COPY ai/prepare-assets.mjs ai/vision-assets.lock.json ./
 COPY ai/package.json pose_landmarker_lite.tas[k] /src/
 RUN npm run model:fetch
 COPY rulesets /src/rulesets
-COPY ai/index.html ai/tsconfig*.json ai/vite*.ts ./
+COPY ai/index.html ai/duel.html ai/tsconfig*.json ai/vite*.ts ./
 COPY ai/src/ src/
 COPY ai/public/summit.png public/
 RUN npm run build && npm run assets:verify

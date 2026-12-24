@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { checkDuel } from "./duel.mjs";
 import { createServer } from "../ai/node_modules/vite/dist/node/index.js";
 
 async function checkGuests(browser, origin) {
@@ -78,8 +79,10 @@ try {
     args: ["--use-fake-device-for-media-stream", "--disable-background-networking", "--enable-unsafe-swiftshader"],
   });
   const platform = process.env.FITDUEL_TEST_ORIGIN;
+  await checkDuel(browser, base);
   if (platform) {
     assert.match(platform, /^http:\/\/127\.0\.0\.1:\d+$/);
+    await checkDuel(browser, platform);
     await checkGuests(browser, platform);
   }
   for (const fixture of ["smoke", "solo-flow"]) {

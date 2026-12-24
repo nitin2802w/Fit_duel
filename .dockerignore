@@ -15,6 +15,7 @@
 !ai/vite.config.ts
 !ai/vitest.config.ts
 !ai/index.html
+!ai/duel.html
 !ai/src/**
 !ai/replay/**/*.ts
 !ai/public/summit.png

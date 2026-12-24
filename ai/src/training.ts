@@ -56,6 +56,7 @@ function historyView(show: boolean) {
   }
 }
 $("newTab").onclick = () => historyView(false);
+$("duel").onclick = () => window.location.assign("/duel.html");
 $("historyTab").onclick = () => historyView(true);
 const defaultTitle = $("title").textContent;
 const defaultHint = $("instructions").textContent;
