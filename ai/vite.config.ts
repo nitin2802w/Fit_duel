@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         train: fileURLToPath(new URL("./index.html", import.meta.url)),
         duel: fileURLToPath(new URL("./duel.html", import.meta.url)),
+        rooms: fileURLToPath(new URL("./rooms.html", import.meta.url)),
       },
     },
   },

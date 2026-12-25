@@ -60,6 +60,8 @@ class RuntimeSettings(DatabaseSettings):
 
 
 class ApiSettings(RuntimeSettings):
+    # Local room admission is independent of the live private match gate.
+    enable_lobbies: bool = True
     public_origin: str
     allowed_origins: str
     session_key: SecretStr

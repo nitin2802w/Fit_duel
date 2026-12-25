@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import RuntimeSettings
+from app.lobby import release_inactive
 from app.resources import Resources, connect
 
 HEARTBEAT_FILE = Path("/tmp/fitduel-worker.ok")
@@ -57,6 +58,8 @@ def process_jobs(resources: Resources) -> None:
 
 
 def tick(resources: Resources, release: str) -> None:
+    with resources.db.begin() as conn:
+        release_inactive(conn)
     process_jobs(resources)
     resources.cache.set(resources.heartbeat, release, ex=10)
     HEARTBEAT_FILE.touch()

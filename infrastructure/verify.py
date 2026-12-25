@@ -100,10 +100,21 @@ class TestStack:
             info = self.compose("ps", "--format", "json", service, capture=True)
             require("->" not in json.loads(info)["Ports"], f"Published private service {service}")
         require(self.sql("SELECT current_database()") == "fitduel_test", "Wrong database")
-        require(self.sql("SELECT version_num FROM alembic_version") == "0002_guests", "Wrong revision")
+        require(self.sql("SELECT version_num FROM alembic_version") == "0003_rooms", "Wrong revision")
         require(self.sql("SELECT has_schema_privilege('fitduel_app','fitduel','CREATE')") == "f",
                 "Application role has schema ownership")
         print("PASS isolated boot, API, private ports, manifest and permissions", flush=True)
+
+    def room_rollback(self) -> None:
+        require(self.sql("SELECT current_database()") == "fitduel_test", "Expected disposable DB")
+        self.compose("stop", "api", "worker")
+        command = ("run", "--rm", "--no-deps", "-T", "migrate", "alembic")
+        self.compose(*command, "downgrade", "0002_guests")
+        require(self.sql("SELECT to_regclass('fitduel.rooms') IS NULL") == "t", "Room rollback failed")
+        self.compose(*command, "upgrade", "head")
+        require(self.sql("SELECT count(*) FROM fitduel.rulesets") == "1", "Lost seeded policy")
+        require(self.sql("SELECT version_num FROM alembic_version") == "0003_rooms", "Upgrade failed")
+        print("PASS isolated room migration rollback and re-upgrade", flush=True)
 
     def replay(self) -> None:
         query = """SELECT count(*), min(id::text), min(created_at::text)
@@ -143,17 +154,21 @@ class TestStack:
 
 def verify() -> None:
     from guest_checks import guest_checks
+    from room_checks import room_checks
 
     with tempfile.TemporaryDirectory(prefix="fitduel-test-") as folder:
         stack = TestStack(Path(folder) / "test.env")
         try:
             stack.start()
+            guest_checks(stack)
+            stack.replay()
+            # The disposable Redis restart clears the guest throttle exercised above.
+            stack.failover()
             if os.environ.get("FITDUEL_CHECK_BROWSER") == "1":
                 subprocess.run(["node", "infrastructure/browser.mjs"], cwd=ROOT, check=True,
                                env={**stack.env, "FITDUEL_TEST_ORIGIN": stack.origin}, timeout=180)
-            guest_checks(stack)
-            stack.replay()
-            stack.failover()
+            room_checks(stack)
+            stack.room_rollback()
         finally:
             stack.reset()
     print("PASS test-only reset. Local volumes left untouched.", flush=True)

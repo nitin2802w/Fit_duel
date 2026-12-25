@@ -81,6 +81,7 @@ services:
     environment:
       <<: *runtime
       PUBLIC_ORIGIN: http://127.0.0.1:${WEB_PORT:-8081}
+      ENABLE_LOBBIES: ${ENABLE_LOBBIES:-true}
       ALLOWED_ORIGINS: http://127.0.0.1:${WEB_PORT:-8081}
       SESSION_KEY: ${SESSION_KEY:?Missing SESSION_KEY}
       ROOM_HMAC_KEY: ${ROOM_HMAC_KEY:?Missing ROOM_HMAC_KEY}

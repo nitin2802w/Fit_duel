@@ -1,0 +1,27 @@
+.private .lobby { grid-template-columns: 1.5fr minmax(320px, 1fr); }
+.private .team { padding-bottom: 24px; }
+.private .team b { font-size: clamp(18px, 2vw, 26px); }
+.private .vacant .crest { filter: grayscale(1); opacity: .45; }
+.private .team small { overflow-wrap: anywhere; max-width: 95%; text-align: center; }
+.private .you { color: var(--team); font-weight: 750; margin-top: 4px; }
+.private .deadline, .invite-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.private .deadline { color: #d9d8d3; }
+.private time { font-size: 21px; font-weight: 750; color: #ffda71; }
+.invite-line { background: #171715; border-radius: 8px; padding: 8px 10px 8px 14px; flex-wrap: wrap; }
+.invite-line strong { font: bold clamp(19px, 2vw, 25px) monospace; letter-spacing: .1em; user-select: all; }
+.private .invite-line button { width: auto; }
+.private .setup-card { gap: 16px; }
+.private .setup-card form { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 18px; }
+.private .setup-card small { color: #c9c7c0; }
+.private .team:not(:has(.you))::after { content: ""; height: 25px; }
+@media (max-width:900px) {
+  .private .lobby { grid-template-columns: minmax(0,1fr); }
+  .private .team { padding: 0; }
+}
+@media (max-width:540px) {
+  .private aside a span { display: none; }
+  .private .team small { font-size: 12px; }
+  .private .team b { font-size: 16px; }
+  .private .setup-card { padding: 18px; gap: 12px; }
+  .private .team .crest { width: 52%; }
+}

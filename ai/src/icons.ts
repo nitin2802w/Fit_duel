@@ -1,4 +1,5 @@
 const icons: Record<string,string> = {
+ rooms:'<path fill="#9ad25a" stroke="#9ad25a" d="M3 19v-2a6 5 0 0 1 12 0v2Z"/><circle cx="9" cy="7" r="3.5" fill="#9ad25a" stroke="#9ad25a"/><path stroke="#8bccff" stroke-width="2.7" d="M16 4a3 3 0 0 1 0 6m2 3q4 1 3 6h-3"/>',
  duel:'<path stroke="#9ad25a" stroke-width="3" d="m3 3 16 16m-5 1 6-6"/><path stroke="#81c7ff" stroke-width="3" d="M21 3 5 19m5 1-6-6"/>',
  guest:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/>',
  side:'<circle cx="18" cy="6" r="2.5"/><path d="M3 18 7 15 14 9 16 18M12 18h7"/>',

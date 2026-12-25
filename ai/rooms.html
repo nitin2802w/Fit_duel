@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FitDuel | Private rooms</title>
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/duel/duel.css">
+  <link rel="stylesheet" href="/src/rooms/rooms.css">
+</head>
+<body class="lab private">
+  <aside>
+    <div class="brand"><i data-icon="logo"></i><span>Fit<em>Duel</em></span></div>
+    <nav>
+      <a href="/" aria-label="Train" title="Train"><i data-icon="bolt"></i><span>Train</span></a>
+      <a href="/rooms.html" aria-current="page" class="active" aria-label="Private rooms" title="Private rooms"><i data-icon="rooms"></i><span>Private rooms</span></a>
+      <a href="/duel.html" aria-label="Duel lab" title="Duel lab"><i data-icon="duel"></i><span>Duel lab</span></a>
+    </nav>
+  </aside>
+  <main id="rooms-app"></main>
+  <script type="module" src="/src/rooms/app.tsx"></script>
+</body>
+</html>

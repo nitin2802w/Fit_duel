@@ -129,7 +129,7 @@ def test_worker_retries_delivery_before_acknowledging(settings):
     cache.delete.assert_called_with("fitduel:test:local:rules:rules:1")
 
 
-@pytest.mark.parametrize("path", ["/auth/touch", "/auth/logout", "/auth/guest"])
+@pytest.mark.parametrize("path", ["/auth/touch", "/auth/logout", "/auth/guest", "/rooms", "/rooms/join"])
 def test_missing_origin_never_reaches_storage(settings, path):
     app = create_app(settings)
     with TestClient(app) as client:
@@ -173,6 +173,13 @@ def test_guest_storage_failures_are_redacted(settings):
             assert UUID(result.json()["requestId"]).version == 4
             assert "private failure" not in result.text
             assert "Set-Cookie" not in result.headers
+
+
+def test_lobby_gate_never_enables_live_play(settings):
+    with TestClient(create_app(settings.model_copy(update={"enable_lobbies": False}))) as client:
+        status = client.get("/api/v1/status").json()
+        assert status["privateLobby"] is False and status["multiplayer"] is False
+        assert client.get("/api/v1/rooms/" + str(uuid4())).json()["code"] == "LOBBIES_DISABLED"
 
 
 def test_guest_digest_purposes_and_keys_are_distinct(settings):

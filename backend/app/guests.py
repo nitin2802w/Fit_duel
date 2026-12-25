@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.config import ApiSettings
 from app.errors import ApiError, ErrorBody
+from app.lobby import close_for_logout, release_inactive
 from app.resources import Resources
 from app.sessions import IDLE_SECONDS, POLICY, SESSION_SECONDS, GuestInput, GuestSessions, Session, audit
 
@@ -30,7 +31,7 @@ class Identity(BaseModel):
     idleExpiresAt: datetime
     policyVersion: str
     rulesetVersion: int
-    capabilities: list[Literal["solo"]]
+    capabilities: list[Literal["solo", "privateLobby"]]
     csrfToken: str
 
 
@@ -56,7 +57,8 @@ def routes(settings: ApiSettings, rules_version: int) -> APIRouter:
                                           expiresAt=session.guest_expiry),
                         sessionExpiresAt=session.expiry, idleExpiresAt=session.idle_expiry,
                         policyVersion=POLICY, rulesetVersion=rules_version,
-                        capabilities=["solo"], csrfToken=session.csrf)
+                        capabilities=["solo", "privateLobby"] if settings.enable_lobbies else ["solo"],
+                        csrfToken=session.csrf)
 
     @router.post("/auth/guest", status_code=201)
     def create_guest(request: Request, response: Response, body: GuestInput,
@@ -81,8 +83,9 @@ def routes(settings: ApiSettings, rules_version: int) -> APIRouter:
     @router.get("/activity")
     def activity(request: Request) -> Activity:
         resources: Resources = request.app.state.resources
-        with resources.db.connect() as db:
+        with resources.db.begin() as db:
             session = service.authenticate(db, request)
+            release_inactive(db, session.user_id)
             row = db.execute(text("""
                 SELECT room_id, ticket_id, match_id FROM fitduel.activities WHERE user_id=:uid
             """), {"uid": session.user_id}).one_or_none()
@@ -115,6 +118,7 @@ def routes(settings: ApiSettings, rules_version: int) -> APIRouter:
             session = service.authenticate(db, request)
             db.execute(text("UPDATE fitduel.sessions SET revoked_at=now() WHERE id=:sid"),
                        {"sid": session.session_id})
+            close_for_logout(db, session.user_id)
             audit(db, session, request, "guest.logout")
         response = Response(status_code=204)
         response.delete_cookie(service.cookie, path=COOKIE_PATH, httponly=True, samesite="lax")

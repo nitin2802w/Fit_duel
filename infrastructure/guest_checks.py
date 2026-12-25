@@ -14,7 +14,7 @@ GUEST = {"rulesetVersion": 1, "policyVersion": "guest-v1", "accepted": True}
 
 def call(stack: TestStack, route: str, expected: int | tuple[int, ...], *,
          cookie: str = "", csrf: str = "", origin: str | None = None,
-         key: str = "", body: dict | None = None) -> tuple[dict, str, int]:
+         key: str = "", body: dict | None = None, method: str | None = None) -> tuple[dict, str, int]:
     headers = {"Origin": stack.origin if origin is None else origin}
     if cookie:
         headers["Cookie"] = cookie
@@ -25,7 +25,7 @@ def call(stack: TestStack, route: str, expected: int | tuple[int, ...], *,
     if body is not None:
         headers["Content-Type"] = "application/json"
     request = Request(stack.origin + "/api/v1" + route, headers=headers,
-                      method="POST" if route.startswith("/auth/") else "GET",
+                      method=method or ("POST" if route.startswith("/auth/") else "GET"),
                       data=json.dumps(body).encode() if body is not None else None)
     try:
         response = urlopen(request, timeout=10)
@@ -84,7 +84,8 @@ def guest_checks(stack: TestStack) -> None:
     uid = UUID(a["user"]["id"])
     other = UUID(b["user"]["id"])
     require(uid != other and a["user"]["handle"] != b["user"]["handle"] and ca != cb, "Identity collision")
-    require(a["capabilities"] == ["solo"] and a["user"]["kind"] == "guest", "Wrong guest capabilities")
+    require(a["capabilities"] == ["solo","privateLobby"] and a["user"]["kind"] == "guest",
+            "Wrong guest capabilities")
     credentials = stack.sql(f"SELECT token_hash, csrf_hash FROM fitduel.sessions WHERE user_id='{uid}'")
     require(len(credentials) == 129 and token not in credentials and a["csrfToken"] not in credentials,
             "Plaintext credential in database")
@@ -100,7 +101,8 @@ def guest_checks(stack: TestStack) -> None:
     call(stack, "/auth/guest", 409, body={**GUEST, "accepted": False}, key=key, cookie=ca, csrf=a["csrfToken"])
     print("PASS policy, race-safe creation, digest storage, identity and safe retries", flush=True)
 
-    for kind in ("room", "ticket", "match"):
+    # Room and match reservations now require real FK targets, covered in room_checks.
+    for kind in ("ticket",):
         destination = uuid4()
         stack.sql(f"DELETE FROM fitduel.activities WHERE user_id='{uid}'; "
                   f"INSERT INTO fitduel.activities (user_id, {kind}_id) VALUES ('{uid}', '{destination}')")

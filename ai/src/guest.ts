@@ -8,10 +8,13 @@ type Identity = {
   idleExpiresAt: string;
 };
 type Activity = { kind: "idle" | "room" | "ticket" | "match" };
-const activityLabels = { idle: "No active duel", room: "Private room", ticket: "In queue", match: "In match" };
+const activityLabels = { idle: "No active duel", room: "Private room", ticket: "In queue", match: "Preparing duel" };
 const el = (id: string) => document.getElementById(id)!;
 
 function mountGuest() {
+  const rooms = el("rooms");
+  rooms.hidden = false;
+  rooms.onclick = () => window.location.assign("/rooms.html");
   const toggle = el("guest-toggle");
   const action = el("guest-action") as HTMLButtonElement;
   const message = el("guest-message");
